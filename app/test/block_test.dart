@@ -48,4 +48,13 @@ void main() {
     expect(a.fields, {'sets': 'pc', 'ok': 'применить'});
     expect(newBlockLines(parseBlockPage(_page), parseBlockPage(reply)), ['код отправлен']);
   });
+
+  test('неверный код: в ответе или в форме, остальное - принят', () {
+    const wrong = '<body><td id="aaatds"><h2>Краткосрочная блокировка</h2>'
+        '<form action="" method="post">неверный код<br><input type="text" name="smscd" maxlength="5">'
+        '<input type="submit" name="idw" value="Отключить интернет"></form></td></body>';
+    expect(blockCodeRejected(const [], parseBlockPage(wrong)), isTrue);
+    expect(blockCodeRejected(const ['Неверный код родительского контроля'], const []), isTrue);
+    expect(blockCodeRejected(const ['интернет отключён'], parseBlockPage(_page)), isFalse);
+  });
 }

@@ -194,6 +194,14 @@ class CabinetParser {
   /// страница договора, с которой взят токен: из неё берём сумму ближайшего платежа
   static String? _navInfoHtml;
 
+  /// лицевой счёт договора, разделы которого сейчас открыты
+  static String? get currentAccount {
+    final html = _navInfoHtml;
+    if (html == null) return null;
+    final a = parseCabinetHtml(html).account;
+    return a.isEmpty ? null : a;
+  }
+
   static void _captureNavToken(String html) {
     final t = extractNavToken(html);
     if (t != null && t.isNotEmpty) {

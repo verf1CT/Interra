@@ -6,6 +6,7 @@ import '../config.dart';
 import '../services/auth_store.dart';
 import '../services/cabinet_parser.dart';
 import '../services/demo_mode.dart';
+import '../services/parental_code.dart';
 import '../theme.dart';
 import '../widgets/app_sheets.dart';
 import '../widgets/motion_kit.dart';
@@ -52,6 +53,23 @@ class _BlockScreenState extends State<BlockScreen> {
     setState(() {
       _sections = html == null ? const [] : parseBlockPage(html);
       _loading = false;
+    });
+    await _fillSavedCode();
+  }
+
+  /// код, сохранённый после прошлого принятого ввода
+  String? _savedCode;
+
+  /// подставляет сохранённый код, если биллинг просит код, а поле пустое
+  Future<void> _fillSavedCode() async {
+    final account = CabinetParser.currentAccount;
+    if (DemoMode.isEnabled.value || account == null) return;
+    if (!_sections.any((s) => s.actions.any((a) => a.needsCode))) return;
+    final saved = await ParentalCode.read(account);
+    if (!mounted || saved == null) return;
+    setState(() {
+      _savedCode = saved;
+      if (_code.text.isEmpty) _code.text = saved;
     });
   }
 
@@ -123,7 +141,21 @@ class _BlockScreenState extends State<BlockScreen> {
       // перечитываем раздел
       if (after.any((s) => s.actions.isNotEmpty)) _sections = after;
     });
+    if (code != null && html != null) await _rememberCode(code, after);
     if (after.every((s) => s.actions.isEmpty)) await _load();
+  }
+
+  /// принятый код запоминаем, отвергнутый забываем, чтобы не подставлять его снова
+  Future<void> _rememberCode(String code, List<BlockSection> after) async {
+    final account = CabinetParser.currentAccount;
+    if (account == null) return;
+    if (blockCodeRejected(_reply, after)) {
+      await ParentalCode.forget(account);
+      _savedCode = null;
+    } else {
+      await ParentalCode.save(account, code);
+      _savedCode = code;
+    }
   }
 
   @override
@@ -239,7 +271,11 @@ class _BlockScreenState extends State<BlockScreen> {
                       ? '${group.first.codeLength} цифр из sms родительского контроля'
                       : 'Код из sms',
                   counterText: '',
+                  helperText: _savedCode != null && _code.text == _savedCode
+                      ? 'Код подставлен из прошлого раза'
+                      : null,
                 ),
+                onChanged: (_) => setState(() {}),
                 onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
               ),
             ],
@@ -259,8 +295,8 @@ class _BlockScreenState extends State<BlockScreen> {
           if (_codeLocked(s.actions)) ...[
             const SizedBox(height: 14),
             Text(
-              'Код приходит одной sms, повторно биллинг его не присылает. Интернет при этом работает как обычно. '
-              'Если sms потерялась, код сбросят в поддержке',
+              'Код приходит одной sms и дальше не меняется, повторно биллинг его не присылает. '
+              'После первого ввода приложение его запомнит. Если sms потерялась, код сбросят в поддержке',
               style: TextStyle(fontSize: 13, color: p.inkMute, height: 1.4),
             ),
             const SizedBox(height: 10),

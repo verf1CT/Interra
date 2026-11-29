@@ -193,3 +193,14 @@ List<String> newBlockLines(List<BlockSection> before, List<BlockSection> after) 
         if (!old.contains(l)) l,
   ];
 }
+
+/// биллинг отверг код: пишет «неверный код» в ответе или прямо в форме
+bool blockCodeRejected(List<String> reply, List<BlockSection> after) => [
+      ...reply,
+      for (final s in after) ...[
+        ...s.lines,
+        if (s.warning != null) s.warning!,
+        for (final a in s.actions)
+          if (a.hint != null) a.hint!,
+      ],
+    ].any((l) => l.toLowerCase().contains('невер'));
