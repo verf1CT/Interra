@@ -1025,7 +1025,21 @@ class CabinetParser {
           await add('тарифы, страница действующего тарифа (pack=${o.pack})', () => raw(tariffWebUrl(o)));
         }
       }
+      // проба: биллинг узнаёт вход из приложения по login из ссылки, а токен
+      // навигации считает обычным входом и просит код блокировки. смотрим,
+      // открываются ли разделы с login из ссылки договора. идёт последней,
+      // чтобы не сбить сессию основных страниц дампа
+      final own = RegExp(r'login=([^&#\s]+)').firstMatch(accounts[i].loginUrl)?.group(1);
+      if (own != null) await _probeSections(add, raw, out, own, 'из ссылки договора $n');
       break;
+    }
+    // та же проба с login, который cmd=open отдаёт напрямую
+    try {
+      final r = await BillingApi.openCabinet(appToken);
+      final open = RegExp(r'login=([^&#\s]+)').firstMatch(r.data ?? '')?.group(1);
+      if (open != null) await _probeSections(add, raw, out, open, 'из cmd=open');
+    } catch (e) {
+      out.writeln('проба cmd=open: ОШИБКА $e');
     }
     _navToken = null;
 
@@ -1047,6 +1061,24 @@ class CabinetParser {
         // пароль от Premium TV в дамп не нужен, хватит формы разметки
         .replaceAllMapped(RegExp(r'(пароль:\s*(?:<[^>]*>\s*)*)([^<\s]+)', caseSensitive: false),
             (m) => '${m.group(1)}***');
+  }
+
+  /// блокировка и тарифы с заданным login вместо токена навигации. login в
+  /// заголовке пробы маскируется вместе с остальным дампом
+  static Future<void> _probeSections(
+    Future<void> Function(String, Future<String> Function()) add,
+    Future<String> Function(String) raw,
+    StringBuffer out,
+    String login,
+    String from,
+  ) async {
+    final label = 'login=$login $from';
+    for (final (script, oper) in const [('aaaprcn', 'prcn'), ('aaatarif', 'tarif')]) {
+      var html = '';
+      await add('проба: $script, $label',
+          () async => html = await raw('${AppConfig.billingBase}/$script?login=$login&oper=$oper'));
+      out.writeln('проба $script, $label: ${html.isEmpty ? 'нет ответа' : _looksLoggedOut(html) ? 'форма входа' : 'открылся'}');
+    }
   }
 
   /// [targetUrl] - ссылка выбранного договора. без неё грузим договор по
