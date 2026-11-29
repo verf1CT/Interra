@@ -97,12 +97,13 @@ class _BlockScreenState extends State<BlockScreen> {
           const SnackBar(content: Text('Введите код из sms')));
       return;
     }
-    // своё подтверждение - только перед блоком и запросом sms. на остальные
-    // кнопки («Да», «Нет», «Отключить интернет» с кодом) биллинг спрашивает сам
+    // своё подтверждение - перед блоком, запросом sms и отключением без кода.
+    // с кодом подтверждением служит сам ввод, на «Да» и «Нет» биллинг спрашивает сам
     final label = action.label.toLowerCase();
     final long = label.contains('заблокировать');
     final sms = label.contains('код') && !action.needsCode;
-    if (long || sms) {
+    final off = label.contains('отключить') && !action.needsCode;
+    if (long || sms || off) {
       final ok = await showConfirmSheet(
         context,
         icon: sms ? Icons.sms_outlined : Icons.lock_outline_rounded,
@@ -110,9 +111,11 @@ class _BlockScreenState extends State<BlockScreen> {
         message: long
             ? 'Интернет отключится, пока блокировка не снята. Пользоваться ей можно не чаще раза в три месяца, '
                 'а если блок продлится больше двух месяцев, тариф отключится'
-            : 'Биллинг пришлёт sms с кодом на номер из кабинета',
+            : off
+                ? 'Интернет отключится, пока блокировку не снимут'
+                : 'Биллинг пришлёт sms с кодом на номер из кабинета',
         confirmLabel: _cap(action.label),
-        danger: long,
+        danger: long || off,
       );
       if (!ok || !mounted) return;
     }
