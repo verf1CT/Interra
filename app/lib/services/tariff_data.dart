@@ -1,3 +1,4 @@
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
 
 import '../utils/billing_math.dart';
@@ -54,10 +55,13 @@ class TariffCatalog {
   /// заказанный на следующий период, со страницы договора; null - не заказан
   final String? next;
 
-  const TariffCatalog({this.current, this.groups = const [], this.offers = const {}, this.next});
+  /// вместо тарифов биллинг показал форму паспорта: без него тариф не выбрать
+  final PassportForm? passport;
+
+  const TariffCatalog({this.current, this.groups = const [], this.offers = const {}, this.next, this.passport});
 
   TariffCatalog withNext(String? name) =>
-      TariffCatalog(current: current, groups: groups, offers: offers, next: name);
+      TariffCatalog(current: current, groups: groups, offers: offers, next: name, passport: passport);
 
   /// длина периода тарифа в сутках по названию со страницы договора
   int? daysOf(String? name) {
@@ -165,4 +169,163 @@ List<TariffOffer> parseTariffOffers(String html) {
     ));
   }
   return out;
+}
+
+/// что вводить в поле формы паспорта: от этого клавиатура, маска и проверка
+enum PassportFieldKind { number, date, text }
+
+class PassportField {
+  final String name;
+
+  /// подпись биллинга перед полем: «десять цифр, серия и номер паспорта СССС-НННННН:»
+  final String label;
+  final PassportFieldKind kind;
+
+  const PassportField({required this.name, required this.label, required this.kind});
+}
+
+/// форма паспорта, которую биллинг показывает в разделе тарифов, пока у
+/// договора нет паспортных данных (закон «О связи»). имена полей берём со
+/// страницы как есть, поэтому разбор не зависит от вёрстки UTM5
+class PassportForm {
+  /// пояснения биллинга над формой: «Не хватает учётных данных…»
+  final List<String> notes;
+  final List<PassportField> inputs;
+
+  /// галочка согласия, null - её нет
+  final String? agreeName;
+  final String agreeLabel;
+  final String agreeValue;
+
+  /// скрытые поля и кнопка отправки
+  final Map<String, String> fields;
+
+  /// скрипт из action формы, по умолчанию сам раздел тарифов
+  final String script;
+  final String oper;
+
+  const PassportForm({
+    this.notes = const [],
+    this.inputs = const [],
+    this.agreeName,
+    this.agreeLabel = '',
+    this.agreeValue = 'on',
+    this.fields = const {},
+    this.script = 'aaatarif',
+    this.oper = 'tarif',
+  });
+
+  /// поля формы с введёнными значениями, как их отправил бы браузер
+  Map<String, String> body(Map<String, String> values, {required bool agreed}) => {
+        ...fields,
+        ...values,
+        if (agreeName != null && agreed) agreeName!: agreeValue,
+      };
+}
+
+String _squash(String s) => s.replaceAll(' ', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+bool _isTextInput(dom.Element e) {
+  if (e.localName == 'textarea') return true;
+  if (e.localName != 'input') return false;
+  final t = (e.attributes['type'] ?? 'text').toLowerCase();
+  return t == 'text' || t == 'tel' || t == 'number' || t == 'date';
+}
+
+PassportFieldKind _kindOf(String label, String name) {
+  final l = label.toLowerCase();
+  if (l.contains('серия') || l.contains('номер паспорта') || l.contains('сссс')) return PassportFieldKind.number;
+  if (l.contains('дд.мм') || l.startsWith('дата') || name.toLowerCase().contains('date')) return PassportFieldKind.date;
+  return PassportFieldKind.text;
+}
+
+/// форма паспорта на странице раздела. null - страница про другое (обычный
+/// список тарифов): у формы должно быть хотя бы два текстовых поля и слово
+/// «паспорт» на странице
+PassportForm? parsePassportForm(String html) {
+  final doc = parser.parse(html);
+  final body = doc.body;
+  if (body == null || !body.text.toLowerCase().contains('паспорт')) return null;
+  final form = doc
+      .querySelectorAll('form')
+      .where((f) => f.querySelectorAll('input, textarea').where(_isTextInput).length >= 2)
+      .firstOrNull;
+  if (form == null) return null;
+
+  // идём по узлам формы по порядку: текст перед полем - его подпись. так
+  // подпись находится и в таблице (ячейка слева), и в строке через <br>
+  final inputs = <PassportField>[];
+  final fields = <String, String>{};
+  String? agreeName;
+  var agreeValue = 'on';
+  var agreeLabel = '';
+  var pending = StringBuffer();
+  var afterAgree = false;
+  void walk(dom.Node n) {
+    if (n is dom.Text) {
+      pending.write(' ${n.text}');
+      return;
+    }
+    if (n is! dom.Element) return;
+    final name = n.attributes['name'] ?? '';
+    if (_isTextInput(n)) {
+      if (name.isNotEmpty) {
+        inputs.add(PassportField(name: name, label: _squash(pending.toString()), kind: _kindOf(_squash(pending.toString()), name)));
+      }
+      pending = StringBuffer();
+      afterAgree = false;
+      return;
+    }
+    if (n.localName == 'input') {
+      final type = (n.attributes['type'] ?? '').toLowerCase();
+      if (type == 'checkbox' && name.isNotEmpty) {
+        agreeName = name;
+        agreeValue = n.attributes['value'] ?? 'on';
+        agreeLabel = _squash(pending.toString());
+        // подпись может стоять и после галочки
+        afterAgree = agreeLabel.isEmpty;
+        pending = StringBuffer();
+      } else if (type == 'hidden' && name.isNotEmpty) {
+        fields[name] = n.attributes['value'] ?? '';
+      } else if (type == 'submit' && name.isNotEmpty && !fields.containsKey(name)) {
+        fields[name] = n.attributes['value'] ?? '';
+      }
+      return;
+    }
+    for (final c in n.nodes) {
+      walk(c);
+    }
+  }
+
+  for (final c in form.nodes) {
+    walk(c);
+  }
+  if (afterAgree) agreeLabel = _squash(pending.toString());
+  if (inputs.length < 2) return null;
+
+  // пояснения - строки страницы вне формы, где речь о паспорте и данных
+  final outside = (doc.querySelector('#aaatds') ?? body).clone(true);
+  outside.querySelectorAll('form').forEach((f) => f.remove());
+  final notes = outside.innerHtml
+      .split(RegExp(r'<br\s*/?>|<hr[^>]*>|</p>|</div>|</h\d>', caseSensitive: false))
+      .map((s) => _squash(parser.parseFragment(s).text ?? ''))
+      .where((s) {
+        final l = s.toLowerCase();
+        return s.isNotEmpty && (l.contains('паспорт') || l.contains('учётн') || l.contains('учетн') || l.contains('шаблон'));
+      })
+      .toList();
+
+  final action = (form.attributes['action'] ?? '').trim();
+  final path = action.split('?').first.split('/').last;
+  final query = action.contains('?') ? Uri.splitQueryString(action.split('?')[1].replaceAll('&amp;', '&')) : const <String, String>{};
+  return PassportForm(
+    notes: notes,
+    inputs: inputs,
+    agreeName: agreeName,
+    agreeLabel: agreeLabel,
+    agreeValue: agreeValue,
+    fields: fields,
+    script: path.isEmpty ? 'aaatarif' : path,
+    oper: fields['oper'] ?? query['oper'] ?? 'tarif',
+  );
 }

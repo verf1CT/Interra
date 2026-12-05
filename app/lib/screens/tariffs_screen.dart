@@ -11,6 +11,7 @@ import '../utils/billing_math.dart';
 import '../widgets/app_sheets.dart';
 import '../widgets/design_system.dart';
 import '../widgets/motion_kit.dart';
+import '../widgets/passport_form_sheet.dart';
 
 /// выбор следующего тарифа: группы и тарифы со страницы aaatarif выбранного
 /// счёта. новый тариф биллинг включает после окончания текущего периода
@@ -97,6 +98,8 @@ class _TariffsScreenState extends State<TariffsScreen> {
       );
     }
     final c = _catalog;
+    final passport = c?.passport;
+    if (passport != null) return _passportState(passport);
     final groups = c?.groups.where((g) => (c.offers[g.id] ?? const []).isNotEmpty).toList() ?? const [];
     if (c == null || groups.isEmpty) {
       return Center(
@@ -115,6 +118,49 @@ class _TariffsScreenState extends State<TariffsScreen> {
       );
     }
 
+    return _list(c, groups);
+  }
+
+  /// у договора нет паспорта: биллинг вместо тарифов показывает форму для него
+  Widget _passportState(PassportForm form) {
+    final p = context.p;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: AppColors.brand.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.assignment_ind_outlined, color: AppColors.brand, size: 26),
+            ),
+            const SizedBox(height: 16),
+            Text('Нужны паспортные данные',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.ink)),
+            const SizedBox(height: 8),
+            Text('Без них биллинг не даёт выбрать тариф - этого требует закон «О связи». Данные уходят только в биллинг Интерры',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: p.inkMute, height: 1.4)),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: () => PassportFormSheet.show(context, form: form, onSaved: _load),
+                child: const Text('Ввести паспортные данные'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _list(TariffCatalog c, List<TariffGroup> groups) {
+    final p = context.p;
     final paid = groups.where((g) => !g.isNoTariff).toList();
     final none = groups.where((g) => g.isNoTariff).toList();
     return RefreshIndicator(

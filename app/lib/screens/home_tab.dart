@@ -44,6 +44,9 @@ class _HomeTabState extends State<HomeTab> {
   bool _extrasLoading = true;
   double? _fee;
   int? _periodDays;
+
+  /// вместо тарифов биллинг показал форму паспорта
+  bool _passportForm = false;
   String? _mainService;
   PaymentItem? _lastTopUp;
 
@@ -96,6 +99,7 @@ class _HomeTabState extends State<HomeTab> {
     if (!mounted) return;
     setState(() {
       // ближайшее списание открывает период заказанного тарифа, если он есть
+      _passportForm = tariffs?.passport != null;
       _periodDays = tariffs?.daysOf(widget.data.nextTariff ?? widget.data.tariff);
       _fee = monthlyFee(services);
       // тариф с главной страницы биллинг отдаёт не всегда - берём
@@ -138,11 +142,11 @@ class _HomeTabState extends State<HomeTab> {
             onDumpPages: widget.onDumpPages,
             onHistory: () => widget.onOpenTab(3),
           )),
-          if (!DemoMode.isEnabled.value && d.needsPassportData) ...[
+          if (!DemoMode.isEnabled.value && (d.needsPassportData || _passportForm)) ...[
             const SizedBox(height: 12),
             StaggerIn(index: i++, child: _Notice(
               icon: Icons.assignment_ind_outlined,
-              text: 'Биллинг просит паспортные данные',
+              text: 'Чтобы выбрать тариф, нужны паспортные данные',
               action: 'Заполнить',
               onTap: widget.onOpenPassport,
             )),
