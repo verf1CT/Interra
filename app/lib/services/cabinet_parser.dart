@@ -1088,8 +1088,10 @@ class CabinetParser {
   static String _prcnState(String html) {
     if (html.isEmpty) return 'нет ответа';
     if (_looksLoggedOut(html)) return 'форма входа';
-    if (html.contains('smscd') || html.contains('name="isms"')) return 'блокировка, просит код из смс';
-    if (html.contains('name="idw"')) return 'блокировка БЕЗ кода';
+    // разметка сырого ответа отличается от дампа, поэтому смотрим разобранные кнопки
+    final actions = [for (final s in parseBlockPage(html)) ...s.actions];
+    if (actions.any((a) => a.needsCode || a.fields.containsKey('isms'))) return 'блокировка, просит код из смс';
+    if (actions.any((a) => a.fields.containsKey('idw'))) return 'блокировка БЕЗ кода';
     if (parseCabinetHtml(html).accounts.isNotEmpty) return 'выбор договора';
     return 'другое';
   }

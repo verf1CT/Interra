@@ -39,6 +39,23 @@ void main() {
     expect(a.hint, 'код родительского контроля из смс:');
   });
 
+  // так биллинг отдаёт страницу входу из приложения с 05.12.2026: без кнопки
+  // «получить код» и без поля smscd, сразу «Отключить интернет»
+  test('вход из приложения: «Отключить интернет» без кода', () {
+    const page = '<body><td id="aaatds"><b class="font-l">Долгосрочная блокировка</b><br><p>Данная блокировка предназначена для особых редких случаев, таких, например, как отпуск.</p><br>'
+        '<form method="post" action="?login=x&amp;oper=prcn"><input type="hidden" name="sets" value="down"><input class="btn" type="submit" name="btn" value="заблокировать учётную запись"></form><br><br>'
+        '<h2><hr width="300" align="left">Краткосрочная блокировка</h2><hr width="300" align="left">Данной блокировкой можно пользоваться сколь угодно часто.<br> Её можно использовать, например, для родительского контроля.<br>'
+        '<b class="p">Время окончания тарифа при таком типе блокировки не пересчитывается.</b><br><br><form action="" method="post"><input type="hidden" name="login" value="x"><input type="hidden" name="oper" value="prcn">'
+        '<input type="hidden" name="ctm" value="1796500752"><input class="btn" type="submit" name="idw" value="Отключить интернет">'
+        '</form><br><br><br></td></body>';
+    final s = parseBlockPage(page);
+    expect(s.map((e) => e.title), ['Долгосрочная блокировка', 'Краткосрочная блокировка']);
+    final off = s[1].actions.single;
+    expect(off.label, 'Отключить интернет');
+    expect(off.needsCode, false);
+    expect(off.fields, {'login': 'x', 'oper': 'prcn', 'ctm': '1796500752', 'idw': 'Отключить интернет'});
+  });
+
   test('форма с полем кода: поле находится, кнопка несёт свои поля', () {
     const reply = '<body><td id="aaatds"><b class="font-l">Краткосрочная блокировка</b><br>код отправлен<br>'
         '<form method="post"><input type="hidden" name="sets" value="pc"><input type="text" name="kod">'
