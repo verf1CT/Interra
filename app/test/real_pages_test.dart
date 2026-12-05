@@ -180,11 +180,14 @@ void main() {
     expect(parseBillingDate('04.11.2026'), DateTime(2026, 11, 4));
   });
 
-  test('хватит до: ближайшее списание плюс оплаченные месяцы', () {
+  test('хватит до: ближайшее списание плюс оплаченные периоды тарифа', () {
     final next = DateTime(2026, 12, 16);
-    expect(paidUntil(8800, 1200, next), DateTime(2027, 7, 16));
-    expect(paidUntil(800, 1200, next), next);
-    expect(addMonths(DateTime(2027, 1, 31), 1), DateTime(2027, 2, 28));
+    expect(paidUntil(8800, 1200, next, 30), DateTime(2027, 7, 14));
+    expect(paidUntil(800, 1200, next, 30), next);
+    // квартал+неделя: одно списание покрывает 98 суток, а не месяц
+    expect(paidUntil(2100.66, 2100, DateTime(2026, 12, 3), 98), DateTime(2027, 3, 11));
+    // длины периода нет - даты нет
+    expect(paidUntil(2100.66, 2100, DateTime(2026, 12, 3), null), isNull);
   });
 
   test('напоминание: только когда не хватает и дата впереди', () {

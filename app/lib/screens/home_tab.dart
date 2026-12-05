@@ -43,6 +43,7 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   bool _extrasLoading = true;
   double? _fee;
+  int? _periodDays;
   String? _mainService;
   PaymentItem? _lastTopUp;
 
@@ -68,9 +69,11 @@ class _HomeTabState extends State<HomeTab> {
     setState(() => _extrasLoading = true);
     List<ServiceItem> services = const [];
     List<PaymentItem> payments = const [];
+    TariffCatalog? tariffs;
     if (DemoMode.isEnabled.value) {
       services = DemoMode.demoServices;
       payments = DemoMode.demoPayments;
+      tariffs = DemoMode.demoTariffs;
     } else {
       final token = await AuthStore().appToken;
       if (token != null) {
@@ -81,13 +84,19 @@ class _HomeTabState extends State<HomeTab> {
           CabinetParser.fetchPayments(token)
               .then<Object>((v) => v)
               .catchError((Object _) => const <PaymentItem>[]),
+          CabinetParser.fetchTariffs(token)
+              .then<Object?>((v) => v)
+              .catchError((Object _) => null),
         ]);
         services = r[0] as List<ServiceItem>;
         payments = r[1] as List<PaymentItem>;
+        tariffs = r[2] as TariffCatalog?;
       }
     }
     if (!mounted) return;
     setState(() {
+      // ближайшее списание открывает период заказанного тарифа, если он есть
+      _periodDays = tariffs?.daysOf(widget.data.nextTariff ?? widget.data.tariff);
       _fee = monthlyFee(services);
       // тариф с главной страницы биллинг отдаёт не всегда - берём
       // первую услугу с месячной ценой
@@ -162,11 +171,17 @@ class _HomeTabState extends State<HomeTab> {
     var feeWarn = false;
     if (next != null && charge != null && charge > 0) {
       // дата и сумма списания есть на странице договора - считаем от них
-      final until = paidUntil(balance, charge, next)!;
+      final until = paidUntil(balance, charge, next, _periodDays);
+      final times = balance <= 0 ? 0 : (balance / charge).floor();
       feeWarn = balance < charge;
       feeNote = feeWarn
           ? '${shortDate(next)}, не хватает ${BalanceStore.format(charge - balance)}'
-          : '${shortDate(next)}, хватит до ${shortDate(until)}';
+          : until != null
+              ? '${shortDate(next)}, хватит до ${shortDate(until)}'
+              // длину периода не узнали - дату не выдумываем
+              : times == 1
+                  ? '${shortDate(next)}, баланса хватит'
+                  : '${shortDate(next)}, хватит на $times ${_plural(times, 'списание', 'списания', 'списаний')}';
     } else if (covered != null) {
       if (covered == 0) {
         feeNote = 'не хватит на следующий месяц';

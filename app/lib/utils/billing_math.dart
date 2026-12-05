@@ -44,19 +44,14 @@ int? monthsCovered(double balance, double? fee) {
 }
 
 /// день первого списания, на которое баланса уже не хватит: ближайшее списание
-/// плюс столько месяцев, сколько полных платежей покрывает баланс
-DateTime? paidUntil(double balance, double? charge, DateTime? next) {
+/// плюс столько периодов тарифа, сколько полных платежей покрывает баланс.
+/// длина периода - из каталога тарифов («на 98 сут.»); без неё даты нет,
+/// иначе квартальный тариф выглядел бы как месячный
+DateTime? paidUntil(double balance, double? charge, DateTime? next, int? periodDays) {
   if (charge == null || charge <= 0 || next == null) return null;
+  if (periodDays == null || periodDays <= 0) return null;
   final covered = balance <= 0 ? 0 : (balance / charge).floor();
-  return addMonths(next, covered);
-}
-
-/// сдвиг на n месяцев с тем же днём; 31-е в коротком месяце становится последним днём
-DateTime addMonths(DateTime d, int n) {
-  final y = d.year + (d.month - 1 + n) ~/ 12;
-  final m = (d.month - 1 + n) % 12 + 1;
-  final last = DateTime(y, m + 1, 0).day;
-  return DateTime(y, m, d.day > last ? last : d.day, d.hour, d.minute);
+  return DateTime(next.year, next.month, next.day + covered * periodDays, next.hour, next.minute);
 }
 
 /// дата из таблиц биллинга: «04.11.2026», «04.11.2026 14:22». в отчётах и

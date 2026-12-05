@@ -58,6 +58,19 @@ class TariffCatalog {
 
   TariffCatalog withNext(String? name) =>
       TariffCatalog(current: current, groups: groups, offers: offers, next: name);
+
+  /// длина периода тарифа в сутках по названию со страницы договора
+  int? daysOf(String? name) {
+    if (name == null) return null;
+    String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+    final n = norm(name);
+    for (final list in offers.values) {
+      for (final o in list) {
+        if (norm(o.name) == n) return o.days;
+      }
+    }
+    return null;
+  }
 }
 
 /// страница подтверждения тарифа (`…&gro=18&pack=3041`): «После окончания

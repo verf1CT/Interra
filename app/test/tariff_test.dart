@@ -59,6 +59,14 @@ void main() {
     expect(o[1].href, '?login=x&oper=tarif&gro=18&pack=3044');
   });
 
+  test('длина периода по названию тарифа со страницы договора', () {
+    final c = TariffCatalog(offers: {'18': parseTariffOffers(_group18)});
+    expect(c.daysOf('Год+Квартал  100М'), 456);
+    expect(c.daysOf('месяц 100м'), 30);
+    expect(c.daysOf('Квартал 100М'), isNull);
+    expect(c.daysOf(null), isNull);
+  });
+
   test('группа «Нет тарифа»: без цены и описания', () {
     final o = parseTariffOffers(_group0);
     expect(o.single.name, 'Нет тарифа');
