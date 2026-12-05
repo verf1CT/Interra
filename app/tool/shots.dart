@@ -16,6 +16,7 @@ import 'package:lk_interra/screens/cabinet_screen.dart';
 import 'package:lk_interra/screens/settings_screen.dart';
 import 'package:lk_interra/screens/tariffs_screen.dart';
 import 'package:lk_interra/screens/block_screen.dart';
+import 'package:lk_interra/screens/support_screen.dart';
 
 Future<void> _loadFont(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -180,6 +181,14 @@ void main() {
 
       final key = await open(tester, b, const SettingsScreen());
       await snap(tester, key, '5_settings_$tag');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('support $tag', (tester) async {
+      setView(tester);
+
+      final key = await open(tester, b, const SupportScreen());
+      await snap(tester, key, '9_support_$tag');
       await tester.pumpWidget(const SizedBox());
     });
   }

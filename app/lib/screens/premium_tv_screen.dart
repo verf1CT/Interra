@@ -113,25 +113,7 @@ class _PremiumTvScreenState extends State<PremiumTvScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          if (tv.login != null) ...[
-            StaggerIn(
-              index: i++,
-              child: _LoginCard(login: tv.login!, password: tv.password, onStore: _openStore),
-            ),
-            const SizedBox(height: 22),
-          ],
-          if (premiumBase.isNotEmpty) ...[
-            const PillSectionHeader('Premium TV · основные пакеты'),
-            StaggerIn(index: i++, child: _packages(premiumBase, 'aaaxtvpsm')),
-            const SizedBox(height: 18),
-          ],
-          if (premiumExtra.isNotEmpty) ...[
-            const PillSectionHeader('Premium TV · дополнительные'),
-            StaggerIn(index: i++, child: _packages(premiumExtra, 'aaaxtvpsm')),
-            const SizedBox(height: 6),
-            _hint('Заказываются к основному пакету'),
-            const SizedBox(height: 18),
-          ],
+          // своё IPTV первым: базовый пакет есть у всех, Premium TV - партнёрский
           if (tv.iptvFreeBase || tv.iptv.isNotEmpty) ...[
             const PillSectionHeader('IPTV'),
             StaggerIn(
@@ -153,6 +135,25 @@ class _PremiumTvScreenState extends State<PremiumTvScreen> {
             const SizedBox(height: 6),
             // так пишет биллинг на странице IPTV
             _hint('Для телевизора нужна IPTV-приставка из центра обслуживания, на Smart TV можно без неё'),
+            const SizedBox(height: 22),
+          ],
+          if (tv.login != null) ...[
+            StaggerIn(
+              index: i++,
+              child: _LoginCard(login: tv.login!, password: tv.password, onStore: _openStore),
+            ),
+            const SizedBox(height: 22),
+          ],
+          if (premiumBase.isNotEmpty) ...[
+            const PillSectionHeader('Premium TV · основные пакеты'),
+            StaggerIn(index: i++, child: _packages(premiumBase, 'aaaxtvpsm')),
+            const SizedBox(height: 18),
+          ],
+          if (premiumExtra.isNotEmpty) ...[
+            const PillSectionHeader('Premium TV · дополнительные'),
+            StaggerIn(index: i++, child: _packages(premiumExtra, 'aaaxtvpsm')),
+            const SizedBox(height: 6),
+            _hint('Заказываются к основному пакету'),
           ],
         ],
       ),

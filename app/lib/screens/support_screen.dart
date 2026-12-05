@@ -91,48 +91,44 @@ class SupportScreen extends StatelessWidget {
     );
   }
 
-  /// шапка: чистая карточка со значком поддержки и подсказкой (без градиента)
-  Widget _hero(BuildContext context) => InkWell(
-        onTap: () => _open(Uri(scheme: 'tel', path: AppConfig.supportPhone), 'hero_phone'),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: cardBox(context),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.support_agent_rounded,
-                    color: AppColors.brand, size: 28),
+  /// шапка: чистая карточка со значком поддержки и подсказкой (без градиента).
+  /// не нажимается - звонок есть строкой ниже, две кнопки на один номер путали
+  Widget _hero(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: cardBox(context),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: AppColors.brand.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Мы на связи',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Поможем с подключением, оплатой и настройкой интернета',
+              child: const Icon(Icons.support_agent_rounded,
+                  color: AppColors.brand, size: 28),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Мы на связи',
                       style: TextStyle(
-                          fontSize: 12.5,
-                          color: context.p.inkMute,
-                          height: 1.35),
-                    ),
-                  ],
-                ),
+                          fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Поможем с подключением, оплатой и настройкой интернета',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.p.inkMute,
+                        height: 1.35),
+                  ),
+                ],
               ),
-              Icon(Icons.chevron_right_rounded, color: context.p.inkMute),
-            ],
-          ),
+            ),
+          ],
         ),
       );
 
@@ -156,8 +152,10 @@ class SupportScreen extends StatelessWidget {
         onTap: onTap,
       );
 
-  Widget _group(List<Widget> children) =>
-      AppCard(clip: true, child: Column(children: children));
+  // прозрачный Material, иначе фон карточки прячет волну от нажатия ListTile
+  Widget _group(List<Widget> children) => AppCard(
+      clip: true,
+      child: Material(type: MaterialType.transparency, child: Column(children: children)));
 
   Widget _divider() => const Divider(
       height: 1, thickness: 1, indent: 68);

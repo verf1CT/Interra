@@ -88,7 +88,7 @@ class _BlockScreenState extends State<BlockScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     if (DemoMode.isEnabled.value) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('В демо-режиме блокировка недоступна')));
+          const SnackBar(content: Text('В демо-режиме приостановка недоступна')));
       return;
     }
     final code = _code.text.trim();
@@ -109,10 +109,10 @@ class _BlockScreenState extends State<BlockScreen> {
         icon: sms ? Icons.sms_outlined : Icons.lock_outline_rounded,
         title: _cap(action.label),
         message: long
-            ? 'Интернет отключится, пока блокировка не снята. Пользоваться ей можно не чаще раза в три месяца, '
-                'а если блок продлится больше двух месяцев, тариф отключится'
+            ? 'Интернет отключится, пока приостановка не снята. Пользоваться ей можно не чаще раза в три месяца, '
+                'а если она продлится больше двух месяцев, тариф отключится'
             : off
-                ? 'Интернет отключится, пока блокировку не снимут'
+                ? 'Интернет отключится, пока его не включат обратно'
                 : 'Биллинг пришлёт sms с кодом на номер из кабинета',
         confirmLabel: _cap(action.label),
         danger: long || off,
@@ -164,7 +164,7 @@ class _BlockScreenState extends State<BlockScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Блокировка интернета')),
+      appBar: AppBar(title: const Text('Приостановка интернета')),
       body: _body(),
     );
   }
@@ -188,7 +188,7 @@ class _BlockScreenState extends State<BlockScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Не удалось открыть блокировку',
+              Text('Не удалось открыть приостановку',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.ink)),
               const SizedBox(height: 16),
               FilledButton(onPressed: _load, child: const Text('Повторить')),

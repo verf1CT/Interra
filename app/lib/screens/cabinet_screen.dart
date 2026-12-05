@@ -330,7 +330,7 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
         final hello = greeting(DateTime.now());
         return name == null ? hello : '$hello, $name';
       case 1: return 'Услуги и тарифы';
-      case 2: return 'Премиум ТВ';
+      case 2: return 'Телевидение';
       case 3: return 'История операций';
       default: return 'Личный кабинет';
     }
