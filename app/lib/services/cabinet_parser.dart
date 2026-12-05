@@ -1041,6 +1041,9 @@ class CabinetParser {
     } catch (e) {
       out.writeln('проба cmd=open: ОШИБКА $e');
     }
+    // с login из cmd=open aaaprcn отдаёт выбор договора, если их несколько.
+    // ищем, как попасть на блокировку договора, не потеряв вход из приложения
+    await _probeContractBlock(appToken, add, raw, out);
     _navToken = null;
 
     // login=... - это сессия абонента: подменяем значение номером по порядку
@@ -1078,6 +1081,72 @@ class CabinetParser {
       await add('проба: $script, $label',
           () async => html = await raw('${AppConfig.billingBase}/$script?login=$login&oper=$oper'));
       out.writeln('проба $script, $label: ${html.isEmpty ? 'нет ответа' : _looksLoggedOut(html) ? 'форма входа' : 'открылся'}');
+    }
+  }
+
+  /// что биллинг отдал на aaaprcn: просит ли код из смс
+  static String _prcnState(String html) {
+    if (html.isEmpty) return 'нет ответа';
+    if (_looksLoggedOut(html)) return 'форма входа';
+    if (html.contains('smscd') || html.contains('name="isms"')) return 'блокировка, просит код из смс';
+    if (html.contains('name="idw"')) return 'блокировка БЕЗ кода';
+    if (parseCabinetHtml(html).accounts.isNotEmpty) return 'выбор договора';
+    return 'другое';
+  }
+
+  /// А: свежая ссылка договора из списка cmd=open сразу на aaaprcn.
+  /// Б: договор выбран через aaainfo, затем aaaprcn с тем же login из cmd=open
+  /// и, для сравнения, с токеном навигации этого договора
+  static Future<void> _probeContractBlock(
+    String appToken,
+    Future<void> Function(String, Future<String> Function()) add,
+    Future<String> Function(String) raw,
+    StringBuffer out,
+  ) async {
+    final base = AppConfig.billingBase;
+    String? loginOf(String s) => RegExp(r'login=([^&#\s]+)').firstMatch(s)?.group(1);
+    Future<(String, String)?> freshContract() async {
+      final r = await BillingApi.openCabinet(appToken);
+      final open = loginOf(r.data ?? '');
+      if (open == null) return null;
+      final list = parseCabinetHtml(await raw('$base/aaainfo?login=$open&oper=info')).accounts;
+      final link = list.isEmpty ? null : loginOf(list.first.loginUrl);
+      return link == null ? null : (open, link);
+    }
+
+    try {
+      final a = await freshContract();
+      if (a == null) {
+        out.writeln('проба А: нет списка договоров');
+      } else {
+        var html = '';
+        await add('проба А: aaaprcn по свежей ссылке договора',
+            () async => html = await raw('$base/aaaprcn?login=${a.$2}&oper=prcn'));
+        out.writeln('проба А: ${_prcnState(html)}');
+      }
+    } catch (e) {
+      out.writeln('проба А: ОШИБКА $e');
+    }
+
+    try {
+      final b = await freshContract();
+      if (b == null) {
+        out.writeln('проба Б: нет списка договоров');
+      } else {
+        _navToken = null;
+        _captureNavToken(await raw('$base/aaainfo?login=${b.$2}&oper=info'));
+        final nav = _navToken;
+        var html = '';
+        await add('проба Б: aaaprcn по login из cmd=open после выбора договора',
+            () async => html = await raw('$base/aaaprcn?login=${b.$1}&oper=prcn'));
+        out.writeln('проба Б, login из cmd=open: ${_prcnState(html)}');
+        if (nav != null) {
+          html = await raw('$base/aaaprcn?login=$nav&oper=prcn');
+          out.writeln('проба Б, токен навигации: ${_prcnState(html)}');
+        }
+      }
+    } catch (e) {
+      out.writeln('проба Б: ОШИБКА $e');
     }
   }
 
