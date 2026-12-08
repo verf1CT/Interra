@@ -190,7 +190,8 @@ jobs:
 
       - name: Build iOS unsigned IPA
         run: |
-          flutter build ios --release --no-codesign
+          # ipa пока ставим только себе через sideloadly - в нём оставляем дамп кабинета
+          flutter build ios --release --no-codesign --dart-define=DEBUG_DUMP=true
           cd build/ios/iphoneos
           mkdir -p Payload
           cp -r Runner.app Payload/

@@ -1,11 +1,16 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// отправка дампа кабинета на компьютер разработчика в той же wi-fi сети,
 /// где запущен приёмник app/tool/dump_server.dart. адрес вводится один раз
 class DebugDump {
+  /// дамп есть только в отладке и в сборках с --dart-define=DEBUG_DUMP=true,
+  /// в сторы он не попадает
+  static const bool enabled = kDebugMode || bool.fromEnvironment('DEBUG_DUMP');
+
   static const _key = 'debug_dump_target';
 
   static Future<String?> savedTarget() async =>

@@ -416,7 +416,7 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
       onRefresh: () => _refresh(silent: true),
       onPay: _openPayment,
       onPickAccount: _showAccountPicker,
-      onDumpPages: DemoMode.isEnabled.value ? null : _copyDebugPages,
+      onDumpPages: DemoMode.isEnabled.value || !DebugDump.enabled ? null : _copyDebugPages,
       onOpenPassport: _openPassportForm,
       onOpenTab: (i) => setState(() => _currentIndex = i),
     );
