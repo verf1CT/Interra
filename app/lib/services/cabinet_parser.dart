@@ -981,20 +981,31 @@ class CabinetParser {
         }
       }
       final accounts = listHtml.isEmpty ? <AccountOption>[] : parseCabinetHtml(listHtml).accounts;
-      if (accounts.length <= i) break;
+      // у номера с одним договором списка нет, cmd=open сразу открывает договор
+      final single = i == 0 && accounts.isEmpty && listHtml.isNotEmpty;
+      if (!single && accounts.length <= i) break;
       final n = i + 1;
-      final info = accountPageUrl(accounts[i].loginUrl);
-      if (info == null) continue;
       _navToken = null;
-      try {
-        final html = await raw(info);
-        _captureNavToken(html);
-        // здесь же биллинг показывает заказанные операции, например следующий тариф
-        if (i == 0) await add('основная информация, договор 1', () async => html);
-        out.writeln('\nдоговор $n, oper=info: ${_looksLoggedOut(html) ? 'форма входа' : 'открылся'}, '
-            'токен раздела: ${_navToken != null ? 'есть' : 'нет'}');
-      } catch (e) {
-        out.writeln('\nдоговор $n, oper=info: ОШИБКА $e');
+      if (single) {
+        try {
+          await _ensureNavToken(appToken);
+          out.writeln('\nодин договор, токен раздела: ${_navToken != null ? 'есть' : 'нет'}');
+        } catch (e) {
+          out.writeln('\nодин договор, токен раздела: ОШИБКА $e');
+        }
+      } else {
+        final info = accountPageUrl(accounts[i].loginUrl);
+        if (info == null) continue;
+        try {
+          final html = await raw(info);
+          _captureNavToken(html);
+          // здесь же биллинг показывает заказанные операции, например следующий тариф
+          if (i == 0) await add('основная информация, договор 1', () async => html);
+          out.writeln('\nдоговор $n, oper=info: ${_looksLoggedOut(html) ? 'форма входа' : 'открылся'}, '
+              'токен раздела: ${_navToken != null ? 'есть' : 'нет'}');
+        } catch (e) {
+          out.writeln('\nдоговор $n, oper=info: ОШИБКА $e');
+        }
       }
       final tok = _navToken;
       if (tok == null) continue;
@@ -1031,7 +1042,7 @@ class CabinetParser {
       // навигации считает обычным входом и просит код блокировки. смотрим,
       // открываются ли разделы с login из ссылки договора. идёт последней,
       // чтобы не сбить сессию основных страниц дампа
-      final own = RegExp(r'login=([^&#\s]+)').firstMatch(accounts[i].loginUrl)?.group(1);
+      final own = single ? null : RegExp(r'login=([^&#\s]+)').firstMatch(accounts[i].loginUrl)?.group(1);
       if (own != null) await _probeSections(add, raw, out, own, 'из ссылки договора $n');
       break;
     }
@@ -1516,10 +1527,14 @@ class CabinetParser {
         : setCookie.split(';').first.trim();
   }
 
-  /// форма паспорта из раздела тарифов. null - биллинг её не показывает
+  /// форма паспорта из раздела тарифов или блокировки. null - биллинг её не показывает
   static Future<PassportForm?> fetchPassportForm(String appToken) async {
-    final html = await _fetchSection(appToken, 'aaatarif', 'tarif');
-    return html == null ? null : parsePassportForm(html);
+    final tarif = await _fetchSection(appToken, 'aaatarif', 'tarif');
+    final form = tarif == null ? null : parsePassportForm(tarif);
+    if (form != null) return form;
+    // та же форма бывает и на странице блокировки
+    final block = await fetchBlockPage(appToken);
+    return block == null ? null : parsePassportForm(block, script: 'aaaprcn', oper: 'prcn');
   }
 
   /// ответ биллинга на отправку паспорта - уходит в дамп

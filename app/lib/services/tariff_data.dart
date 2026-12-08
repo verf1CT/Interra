@@ -192,7 +192,9 @@ class PassportForm {
   final List<String> notes;
   final List<PassportField> inputs;
 
-  /// галочка согласия, null - её нет
+  /// на форме есть галочка согласия. у биллинга она без имени и только
+  /// включает кнопку, поэтому в запрос уходит, лишь когда у неё есть name
+  final bool agree;
   final String? agreeName;
   final String agreeLabel;
   final String agreeValue;
@@ -207,6 +209,7 @@ class PassportForm {
   const PassportForm({
     this.notes = const [],
     this.inputs = const [],
+    this.agree = false,
     this.agreeName,
     this.agreeLabel = '',
     this.agreeValue = 'on',
@@ -232,17 +235,26 @@ bool _isTextInput(dom.Element e) {
   return t == 'text' || t == 'tel' || t == 'number' || t == 'date';
 }
 
-PassportFieldKind _kindOf(String label, String name) {
-  final l = label.toLowerCase();
+/// подпись без хвоста «:.» и « :», как их ставит биллинг
+String _label(String s) => _squash(s).replaceAll(RegExp(r'[\s:.]+$'), '');
+
+PassportFieldKind _kindOf(String label, dom.Element input) {
+  // у биллинга подсказка в placeholder: «сссс-нннннн», «дд.мм.гггг»
+  final l = '$label ${input.attributes['placeholder'] ?? ''}'.toLowerCase();
   if (l.contains('серия') || l.contains('номер паспорта') || l.contains('сссс')) return PassportFieldKind.number;
-  if (l.contains('дд.мм') || l.startsWith('дата') || name.toLowerCase().contains('date')) return PassportFieldKind.date;
+  if (l.contains('дд.мм') || l.startsWith('дата') || (input.attributes['name'] ?? '').toLowerCase().contains('date')) {
+    return PassportFieldKind.date;
+  }
   return PassportFieldKind.text;
 }
 
+const _blockTags = {'br', 'td', 'th', 'tr', 'p', 'div', 'li', 'table'};
+
 /// форма паспорта на странице раздела. null - страница про другое (обычный
 /// список тарифов): у формы должно быть хотя бы два текстовых поля и слово
-/// «паспорт» на странице
-PassportForm? parsePassportForm(String html) {
+/// «паспорт» на странице. [script] и [oper] - раздел, откуда страница: форма
+/// с action="" отправляется туда же
+PassportForm? parsePassportForm(String html, {String script = 'aaatarif', String oper = 'tarif'}) {
   final doc = parser.parse(html);
   final body = doc.body;
   if (body == null || !body.text.toLowerCase().contains('паспорт')) return null;
@@ -256,6 +268,7 @@ PassportForm? parsePassportForm(String html) {
   // подпись находится и в таблице (ячейка слева), и в строке через <br>
   final inputs = <PassportField>[];
   final fields = <String, String>{};
+  var agree = false;
   String? agreeName;
   var agreeValue = 'on';
   var agreeLabel = '';
@@ -263,14 +276,15 @@ PassportForm? parsePassportForm(String html) {
   var afterAgree = false;
   void walk(dom.Node n) {
     if (n is dom.Text) {
-      pending.write(' ${n.text}');
+      pending.write(n.text);
       return;
     }
     if (n is! dom.Element) return;
     final name = n.attributes['name'] ?? '';
     if (_isTextInput(n)) {
       if (name.isNotEmpty) {
-        inputs.add(PassportField(name: name, label: _squash(pending.toString()), kind: _kindOf(_squash(pending.toString()), name)));
+        final label = _label(pending.toString());
+        inputs.add(PassportField(name: name, label: label, kind: _kindOf(label, n)));
       }
       pending = StringBuffer();
       afterAgree = false;
@@ -278,10 +292,11 @@ PassportForm? parsePassportForm(String html) {
     }
     if (n.localName == 'input') {
       final type = (n.attributes['type'] ?? '').toLowerCase();
-      if (type == 'checkbox' && name.isNotEmpty) {
-        agreeName = name;
+      if (type == 'checkbox') {
+        agree = true;
+        agreeName = name.isEmpty ? null : name;
         agreeValue = n.attributes['value'] ?? 'on';
-        agreeLabel = _squash(pending.toString());
+        agreeLabel = _label(pending.toString());
         // подпись может стоять и после галочки
         afterAgree = agreeLabel.isEmpty;
         pending = StringBuffer();
@@ -292,15 +307,19 @@ PassportForm? parsePassportForm(String html) {
       }
       return;
     }
+    // ячейки и переносы разделяют слова, а <span> внутри «СССС-НННННН» - нет
+    final block = _blockTags.contains(n.localName);
+    if (block) pending.write(' ');
     for (final c in n.nodes) {
       walk(c);
     }
+    if (block) pending.write(' ');
   }
 
   for (final c in form.nodes) {
     walk(c);
   }
-  if (afterAgree) agreeLabel = _squash(pending.toString());
+  if (afterAgree) agreeLabel = _label(pending.toString());
   if (inputs.length < 2) return null;
 
   // пояснения - строки страницы вне формы, где речь о паспорте и данных
@@ -321,11 +340,12 @@ PassportForm? parsePassportForm(String html) {
   return PassportForm(
     notes: notes,
     inputs: inputs,
+    agree: agree,
     agreeName: agreeName,
     agreeLabel: agreeLabel,
     agreeValue: agreeValue,
     fields: fields,
-    script: path.isEmpty ? 'aaatarif' : path,
-    oper: fields['oper'] ?? query['oper'] ?? 'tarif',
+    script: path.isEmpty ? script : path,
+    oper: fields['oper'] ?? query['oper'] ?? oper,
   );
 }

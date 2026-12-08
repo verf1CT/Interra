@@ -84,7 +84,7 @@ class _PassportFormSheetState extends State<PassportFormSheet> {
   Future<void> _submit() async {
     final form = _form!;
     if (!_formKey.currentState!.validate()) return;
-    if (form.agreeName != null && !_agreed) {
+    if (form.agree && !_agreed) {
       setState(() => _error = 'Отметьте согласие внизу формы');
       return;
     }
@@ -146,7 +146,7 @@ class _PassportFormSheetState extends State<PassportFormSheet> {
               const SizedBox(height: 16),
               Text('Паспортные данные', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.ink)),
               const SizedBox(height: 4),
-              Text('Без них биллинг не даёт выбрать тариф - этого требует закон «О связи»',
+              Text('Без них биллинг не даёт выбрать тариф и приостановить интернет - этого требует закон «О связи»',
                   style: TextStyle(fontSize: 13.5, color: p.inkMute, height: 1.35)),
               const SizedBox(height: 16),
               ..._content(),
@@ -211,7 +211,7 @@ class _PassportFormSheetState extends State<PassportFormSheet> {
           ],
         ),
       ),
-      if (form.agreeName != null)
+      if (form.agree)
         InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => setState(() => _agreed = !_agreed),
@@ -294,4 +294,53 @@ class _PassportFormSheetState extends State<PassportFormSheet> {
   }
 
   static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+/// экран раздела, который биллинг закрыл до ввода паспорта: тарифы, приостановка
+class PassportRequired extends StatelessWidget {
+  final PassportForm form;
+
+  /// что без паспорта нельзя: «выбрать тариф», «приостановить интернет»
+  final String action;
+  final VoidCallback onSaved;
+
+  const PassportRequired({super.key, required this.form, required this.action, required this.onSaved});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.p;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: AppColors.brand.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.assignment_ind_outlined, color: AppColors.brand, size: 26),
+            ),
+            const SizedBox(height: 16),
+            Text('Нужны паспортные данные',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.ink)),
+            const SizedBox(height: 8),
+            Text('Без них биллинг не даёт $action - этого требует закон «О связи». Данные уходят только в биллинг Интерры',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: p.inkMute, height: 1.4)),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: () => PassportFormSheet.show(context, form: form, onSaved: onSaved),
+                child: const Text('Ввести паспортные данные'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -21,6 +21,16 @@ const passportPage = '''
 <input type="submit" class="btn" name="set" value="записать данные">
 </form></td></body>''';
 
+// страница блокировки договора без паспорта из дампа 08.12.2026, токен заменён
+const _realBlock = r"""
+<body><table class="b-content"><tbody><tr><td id="aaatds">
+<br><b class="p">Для перехода на страницу блокировки не хватает учётных данных.<br>Необходимо ввести паспортные данные.<br>Даты и серия/номер паспорта вводятся в строгом соответствии с указанным шаблоном<br></b><br>
+<form action="" method="POST"><input type="hidden" name="login" value="x"><input type="hidden" name="oper" value="prcn"> десять цифр, серия и номер паспорта <span title="Серия">СССС</span>-<span title="Номер">НННННН</span>:. <input type="text" name="pasport" id="pasport" size="11" maxlength="11" placeholder="сссс-нннннн" pattern="\d{4}\D\d{6}" required="" value=""><br> дата когда выдан паспорт ДД.ММ.ГГГГ : <input type="text" name="paspwhod" id="paspwhod" size="11" maxlength="10" placeholder="дд.мм.гггг" pattern="\D*\d+\D\d+\D\d{4}\D*" required="" value=""><br> кем выдан паспорт : <input type="text" name="paspwhot" size="32" maxlength="250" required="" value=""><br> дата рождения абонента <span title="дату рождения заполнять обязательно">ДД.ММ.ГГГГ</span> :. <input type="text" name="paspbir" id="paspbir" size="11" maxlength="10" placeholder="дд.мм.гггг" pattern="\D*\d+\D\d+\D\d{4}\D*" required="" value=""><br>
+<b>с <a href="https://pervouralsk.interra.ru/info/" target="_blank">Соглашением о предоставлении услуг</a> ознакомлен </b>
+<input type="checkbox" onchange="if(this.checked){document.getElementById(&quot;set&quot;).disabled=false}else{document.getElementById(&quot;set&quot;).disabled=true}"><br><br>
+<input id="set" class="btn" type="submit" name="set" value="записать данные" disabled=""></form><br><br>
+</td></tr></tbody></table></body>""";
+
 void main() {
   test('форма паспорта: подписи полей, тип ввода, галочка и пояснения', () {
     final f = parsePassportForm(passportPage)!;
@@ -31,7 +41,8 @@ void main() {
       PassportFieldKind.text,
       PassportFieldKind.date,
     ]);
-    expect(f.inputs.first.label, 'десять цифр, серия и номер паспорта СССС-НННННН:');
+    expect(f.inputs.first.label, 'десять цифр, серия и номер паспорта СССС-НННННН');
+    expect(f.agree, isTrue);
     expect(f.agreeName, 'soglas');
     expect(f.agreeValue, 'on');
     expect(f.agreeLabel, 'с Соглашением о предоставлении услуг ознакомлен');
@@ -70,5 +81,43 @@ void main() {
     expect(parseTariffGroups(passportPage), isEmpty);
     final c = TariffCatalog(passport: parsePassportForm(passportPage));
     expect(c.withNext('x').passport, isNotNull);
+  });
+  test('настоящая форма биллинга (aaaprcn): поля, подписи, галочка без имени', () {
+    final f = parsePassportForm(_realBlock, script: 'aaaprcn', oper: 'prcn')!;
+    expect(f.inputs.map((e) => (e.name, e.kind)), [
+      ('pasport', PassportFieldKind.number),
+      ('paspwhod', PassportFieldKind.date),
+      ('paspwhot', PassportFieldKind.text),
+      ('paspbir', PassportFieldKind.date),
+    ]);
+    expect(f.inputs.map((e) => e.label), [
+      'десять цифр, серия и номер паспорта СССС-НННННН',
+      'дата когда выдан паспорт ДД.ММ.ГГГГ',
+      'кем выдан паспорт',
+      'дата рождения абонента ДД.ММ.ГГГГ',
+    ]);
+    expect(f.notes, [
+      'Для перехода на страницу блокировки не хватает учётных данных.',
+      'Необходимо ввести паспортные данные.',
+      'Даты и серия/номер паспорта вводятся в строгом соответствии с указанным шаблоном',
+    ]);
+    // галочка только включает кнопку на сайте, в запрос не идёт
+    expect(f.agree, isTrue);
+    expect(f.agreeName, isNull);
+    expect(f.agreeLabel, 'с Соглашением о предоставлении услуг ознакомлен');
+    expect(f.script, 'aaaprcn');
+    expect(f.oper, 'prcn');
+    expect(
+        f.body({'pasport': '1234-567890', 'paspwhod': '01.02.2010', 'paspwhot': 'УФМС', 'paspbir': '03.04.1990'},
+            agreed: true),
+        {
+          'login': 'x',
+          'oper': 'prcn',
+          'set': 'записать данные',
+          'pasport': '1234-567890',
+          'paspwhod': '01.02.2010',
+          'paspwhot': 'УФМС',
+          'paspbir': '03.04.1990',
+        });
   });
 }

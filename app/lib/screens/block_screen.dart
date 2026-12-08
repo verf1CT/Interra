@@ -10,6 +10,7 @@ import '../services/parental_code.dart';
 import '../theme.dart';
 import '../widgets/app_sheets.dart';
 import '../widgets/motion_kit.dart';
+import '../widgets/passport_form_sheet.dart';
 
 /// блокировка интернета со страницы aaaprcn: долгосрочная (отпуск) и
 /// краткосрочная (родительский контроль по коду из sms). страницу показываем
@@ -25,6 +26,9 @@ class BlockScreen extends StatefulWidget {
 class _BlockScreenState extends State<BlockScreen> {
   bool _loading = true;
   List<BlockSection> _sections = const [];
+
+  /// без паспорта биллинг вместо блокировки показывает форму для него
+  PassportForm? _passport;
 
   /// что биллинг ответил на последнюю кнопку
   List<String> _reply = const [];
@@ -51,7 +55,8 @@ class _BlockScreenState extends State<BlockScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _sections = html == null ? const [] : parseBlockPage(html);
+      _passport = html == null ? null : parsePassportForm(html, script: 'aaaprcn', oper: 'prcn');
+      _sections = html == null || _passport != null ? const [] : parseBlockPage(html);
       _loading = false;
     });
     await _fillSavedCode();
@@ -181,6 +186,8 @@ class _BlockScreenState extends State<BlockScreen> {
         ],
       );
     }
+    final passport = _passport;
+    if (passport != null) return PassportRequired(form: passport, action: 'приостановить интернет', onSaved: _load);
     if (_sections.isEmpty) {
       return Center(
         child: Padding(
