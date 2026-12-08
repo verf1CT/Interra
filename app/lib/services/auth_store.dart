@@ -11,6 +11,7 @@ class AuthStore {
 
   static const _kAppToken = 'billing_app_token';
   static const _kPhone = 'billing_phone';
+  static const _kAccount = 'billing_selected_account';
 
   /// токен приложения (24 цифры). появляется уже после первичной регистрации,
   /// до подтверждения SMS - поэтому сам по себе ещё не значит «зарегистрирован»
@@ -27,8 +28,15 @@ class AuthStore {
   Future<bool> get isRegistered async =>
       (await appToken) != null && (await phone) != null;
 
+  /// выбранный лицевой счёт, если на номере их несколько (CabinetParser.accountKeys).
+  /// ссылки договоров одноразовые, поэтому храним фио и адрес из списка
+  Future<String?> get selectedAccount => _storage.read(key: _kAccount);
+  Future<void> saveSelectedAccount(String key) =>
+      _storage.write(key: _kAccount, value: key);
+
   Future<void> clear() async {
     await _storage.delete(key: _kAppToken);
     await _storage.delete(key: _kPhone);
+    await _storage.delete(key: _kAccount);
   }
 }

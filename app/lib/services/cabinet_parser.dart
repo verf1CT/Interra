@@ -166,6 +166,59 @@ class CabinetParser {
     return AppConfig.cabinetUrl('?login=${m.group(1)}', oper: oper);
   }
 
+  /// в списке договоров адрес идёт текстом после ссылки с фио:
+  /// `<a>Фамилия Имя</a><br>трубников 24-1<hr>`
+  static String _addressAfter(dom.Element a) {
+    final nodes = a.parent?.nodes;
+    if (nodes == null) return '';
+    final buf = StringBuffer();
+    for (var i = nodes.indexOf(a) + 1; i < nodes.length; i++) {
+      final n = nodes[i];
+      if (n is dom.Element) {
+        final tag = n.localName;
+        if (tag == 'br' && buf.isEmpty) continue;
+        if (tag == 'br' || tag == 'hr' || tag == 'a' || tag == 'div' || tag == 'table') break;
+      }
+      buf.write(n.text);
+    }
+    return buf.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  /// ключи договоров для запоминания выбора: фио и адрес из списка, а у
+  /// полных тёзок по одному адресу - ещё и порядковый номер
+  static List<String> accountKeys(List<AccountOption> list) {
+    String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+    final seen = <String, int>{};
+    return [
+      for (final a in list)
+        () {
+          final base = '${norm(a.name)}|${norm(a.address)}';
+          final n = seen[base] = (seen[base] ?? -1) + 1;
+          return '$base|$n';
+        }(),
+    ];
+  }
+
+  static String accountKeyOf(List<AccountOption> list, AccountOption acc) {
+    final i = list.indexOf(acc);
+    return i < 0 ? '' : accountKeys(list)[i];
+  }
+
+  /// договор по сохранённому ключу. адрес в биллинге могут поправить - тогда
+  /// ищем по фио, если такое фио в списке одно. null - выбора ещё не было
+  static AccountOption? pickAccount(List<AccountOption> list, String? key) {
+    if (key == null || key.isEmpty || list.isEmpty) return null;
+    final keys = accountKeys(list);
+    final i = keys.indexOf(key);
+    if (i >= 0) return list[i];
+    final name = key.split('|').first;
+    final byName = [
+      for (var j = 0; j < list.length; j++)
+        if (keys[j].split('|').first == name) list[j],
+    ];
+    return byName.length == 1 ? byName.first : null;
+  }
+
   /// заглушки вместо имени, которые парсер подставляет сам
   static bool isPlaceholderName(String name) =>
       name.isEmpty || name == 'Абонент' || name.startsWith('Договор №');
@@ -711,6 +764,7 @@ class CabinetParser {
           name = t.substring(0, idx).trim();
           addr = t.substring(idx + 1, t.length - 1).trim();
         }
+        if (addr.isEmpty) addr = _addressAfter(a);
         final accMatch = RegExp(r'([0-9]{4,})').firstMatch(href) ?? RegExp(r'([0-9]{4,})').firstMatch(t);
         parsedAccounts.add(AccountOption(
           name: name,
@@ -1166,8 +1220,9 @@ class CabinetParser {
   }
 
   /// [targetUrl] - ссылка выбранного договора. без неё грузим договор по
-  /// умолчанию, а если номер ведёт на страницу выбора - первый из списка
-  static Future<CabinetData?> fetchCabinetData(String appToken, {String? targetUrl}) async {
+  /// умолчанию, а если номер ведёт на страницу выбора - сохранённый
+  /// [preferKey] (см. [accountKeys]) или первый из списка
+  static Future<CabinetData?> fetchCabinetData(String appToken, {String? targetUrl, String? preferKey}) async {
     _navToken = null;
     if (targetUrl != null) {
       activeLogin = targetUrl;
@@ -1181,7 +1236,7 @@ class CabinetParser {
     // поэтому «первый договор» подставляем только для страницы выбора
     if (targetUrl == null && data.account.isEmpty && data.accounts.isNotEmpty) {
       try {
-        final first = data.accounts.first;
+        final first = pickAccount(data.accounts, preferKey) ?? data.accounts.first;
         activeLogin = first.loginUrl;
         final subHtml = await _fetchHtml(appToken, directUrl: first.loginUrl);
         final subData = parseCabinetHtml(subHtml);

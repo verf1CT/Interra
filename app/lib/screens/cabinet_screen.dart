@@ -116,6 +116,7 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
     }
 
     try {
+      final saved = await AuthStore().selectedAccount;
       // обновление не должно сбрасывать выбранный договор на первый
       final selected = _data != null ? CabinetParser.activeLogin : null;
       CabinetData? data;
@@ -137,7 +138,7 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
           );
         }
       }
-      data ??= await CabinetParser.fetchCabinetData(token);
+      data ??= await CabinetParser.fetchCabinetData(token, preferKey: saved);
       if (data == null) throw Exception('data is null');
 
       await BalanceStore.update(data.balance, account: data.account);
@@ -149,6 +150,10 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
           _data = data;
           _loading = false;
         });
+        // несколько счетов и выбора ещё не было (первый вход) - спрашиваем сразу
+        if (data.accounts.length > 1 && CabinetParser.pickAccount(data.accounts, saved) == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _askAccount());
+        }
       }
     } catch (e) {
       if (e.toString().contains('auth_expired')) {
@@ -245,12 +250,35 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
     ));
   }
 
-  void _showAccountPicker() {
+  bool _asking = false;
+
+  /// выбор счёта при первом входе. закрыли шторку, не выбрав, - остаётся
+  /// открытый счёт, и больше не спрашиваем
+  Future<void> _askAccount() async {
+    if (_asking || !mounted || _data == null) return;
+    _asking = true;
+    await _showAccountPicker(
+        hint: 'К номеру привязано несколько лицевых счетов. Выберите, какой открыть, '
+            'сменить его можно на главной');
+    _asking = false;
+    final accounts = _data?.accounts ?? const <AccountOption>[];
+    if (!mounted || accounts.length < 2) return;
+    if (CabinetParser.pickAccount(accounts, await AuthStore().selectedAccount) != null) return;
+    // activeLogin биллинг мог заменить свежей ссылкой - тогда узнаём по фио
+    final current = accounts.where((a) => a.loginUrl == CabinetParser.activeLogin).firstOrNull ??
+        accounts.where((a) => a.name == _data?.fullName).singleOrNull;
+    if (current != null) {
+      await AuthStore().saveSelectedAccount(CabinetParser.accountKeyOf(accounts, current));
+    }
+  }
+
+  Future<void> _showAccountPicker({String? hint}) async {
     if (_data == null || _data!.accounts.isEmpty) return;
     _loadPayAccounts();
-    showAppSheet(
+    await showAppSheet(
       context,
       _AccountPickerBody(
+        hint: hint,
         accounts: _data!.accounts,
         payAccounts: _payAccounts,
         payLoading: _payLoading,
@@ -294,6 +322,8 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
       if (token == null) return;
       final newData = await CabinetParser.fetchCabinetData(token, targetUrl: acc.loginUrl);
       if (mounted && newData != null) {
+        await AuthStore().saveSelectedAccount(CabinetParser.accountKeyOf(_data!.accounts, acc));
+        if (!mounted) return;
         final account = newData.account.isNotEmpty
             ? newData.account
             : (_payAccounts.value[acc.loginUrl]?.number ?? '');
@@ -494,6 +524,8 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
 
 /// содержимое шторки выбора счёта: фио, под ним адрес, ниже номер счёта
 class _AccountPickerBody extends StatefulWidget {
+  /// пояснение под заголовком - при первом входе
+  final String? hint;
   final List<AccountOption> accounts;
   final ValueNotifier<Map<String, ({String number, String address})>> payAccounts;
   final ValueNotifier<bool> payLoading;
@@ -501,6 +533,7 @@ class _AccountPickerBody extends StatefulWidget {
   final Future<void> Function(AccountOption acc) onSelect;
 
   const _AccountPickerBody({
+    this.hint,
     required this.accounts,
     required this.payAccounts,
     required this.payLoading,
@@ -537,6 +570,11 @@ class _AccountPickerBodyState extends State<_AccountPickerBody> {
             color: context.p.ink,
           ),
         ),
+        if (widget.hint != null) ...[
+          const SizedBox(height: 6),
+          Text(widget.hint!,
+              style: TextStyle(fontSize: 13.5, height: 1.35, color: context.p.inkMute)),
+        ],
         const SizedBox(height: 14),
         Flexible(
           child: SingleChildScrollView(
