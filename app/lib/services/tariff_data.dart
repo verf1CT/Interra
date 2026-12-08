@@ -32,6 +32,13 @@ class TariffOffer {
   /// ссылка вида `?login=…&oper=tarif&gro=18&pack=3041`
   final String href;
 
+  /// сколько биллинг советует доплатить, чтобы тариф можно было заказать.
+  /// такой тариф он показывает серым и без ссылки
+  final double? topUp;
+
+  /// биллинг не даёт заказать тариф сейчас: показал его серым, без ссылки
+  final bool locked;
+
   const TariffOffer({
     required this.name,
     this.price,
@@ -39,9 +46,13 @@ class TariffOffer {
     this.details = const [],
     this.perMonth,
     this.href = '',
+    this.topUp,
+    this.locked = false,
   });
 
   String? get pack => RegExp(r'pack=(\d+)').firstMatch(href)?.group(1);
+
+  bool get available => !locked;
 }
 
 class TariffCatalog {
@@ -134,19 +145,22 @@ List<TariffGroup> parseTariffGroups(String html) {
 List<TariffOffer> parseTariffOffers(String html) {
   final doc = parser.parse(html);
   final out = <TariffOffer>[];
-  for (final a in doc.querySelectorAll('a[href]')) {
+  // недоступный по балансу тариф биллинг рисует без href, но с той же подсказкой
+  for (final a in doc.querySelectorAll('a')) {
     final href = a.attributes['href'] ?? '';
-    if (!href.contains('pack=')) continue;
+    final tip0 = a.attributes['onmouseover'] ?? '';
+    if (!href.contains('pack=') && !(href.isEmpty && tip0.contains('tooltip.show'))) continue;
     final text = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
     final m = RegExp(r'^(.*?)\s*\((\d+)\s*руб\S*\s+на\s+(\d+)\s*сут\S*\)$').firstMatch(text);
     final name = m?.group(1)?.trim() ?? text;
     if (name.isEmpty) continue;
 
     // tooltip.show("Описание тарифа:<br>Стоимость - 1200 рублей<br>...")
-    final tip = RegExp(r'show\("(.*)"\)', dotAll: true)
-            .firstMatch(a.attributes['onmouseover'] ?? '')
-            ?.group(1) ??
-        '';
+    // у недоступного к описанию приклеено `"+"<br><b class=r>недоступно для
+    // заказа <br>рекомендуется доплатить 710.00руб.</b>`
+    final tip = (RegExp(r'show\("(.*)"\)', dotAll: true).firstMatch(tip0)?.group(1) ?? '')
+        .replaceAll('"+"', '');
+    final topUp = RegExp(r'доплатить\s*([\d\s]+(?:[.,]\d+)?)', caseSensitive: false).firstMatch(tip)?.group(1);
     final lines = tip
         .split(RegExp(r'<br\s*/?>', caseSensitive: false))
         .map((e) => e.replaceAll(RegExp(r'<[^>]*>'), '').trim())
@@ -154,6 +168,7 @@ List<TariffOffer> parseTariffOffers(String html) {
             e.isNotEmpty &&
             !e.endsWith(':') &&
             e != name &&
+            !RegExp(r'недоступно\s+для\s+заказа|доплатить', caseSensitive: false).hasMatch(e) &&
             // цену и так показываем крупно
             !RegExp(r'^Стоимость\s*-\s*\d+\s*руб', caseSensitive: false).hasMatch(e))
         .toList();
@@ -166,6 +181,8 @@ List<TariffOffer> parseTariffOffers(String html) {
       details: lines,
       perMonth: int.tryParse(perMonth ?? ''),
       href: href,
+      locked: !href.contains('pack='),
+      topUp: topUp == null ? null : double.tryParse(topUp.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.')),
     ));
   }
   return out;

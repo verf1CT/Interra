@@ -6,6 +6,7 @@ import '../services/auth_store.dart';
 import '../services/balance_store.dart';
 import '../services/cabinet_parser.dart';
 import '../services/demo_mode.dart';
+import '../services/quick_actions_service.dart';
 import '../theme.dart';
 import '../utils/billing_math.dart';
 import '../widgets/app_sheets.dart';
@@ -167,6 +168,10 @@ class _TariffsScreenState extends State<TariffsScreen> {
   }
 }
 
+/// «Пополните на 710 ₽» - сумму советует сам биллинг
+String _topUpLabel(TariffOffer o) =>
+    o.topUp == null ? 'Не хватает денег на балансе' : 'Пополните на ${BalanceStore.format(o.topUp!)}';
+
 /// «за 456 дней», «за 30 дней»
 String _days(int n) {
   final m10 = n % 10, m100 = n % 100;
@@ -189,6 +194,7 @@ class _OfferRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
+    final locked = !offer.available;
     final sub = [
       if (offer.days != null) _days(offer.days!),
       if (offer.perMonth != null) '${BalanceStore.format(offer.perMonth!.toDouble())} в месяц',
@@ -206,8 +212,12 @@ class _OfferRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(offer.name,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink)),
-                    if (badge != null) ...[
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: locked ? p.inkMute : p.ink)),
+                    if (locked && badge == null) ...[
+                      const SizedBox(height: 2),
+                      Text(_topUpLabel(offer),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.accent)),
+                    ] else if (badge != null) ...[
                       const SizedBox(height: 2),
                       Text(badge!,
                           style: const TextStyle(
@@ -227,7 +237,7 @@ class _OfferRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: p.ink,
+                    color: locked ? p.inkMute : p.ink,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -383,6 +393,28 @@ class _OfferSheetState extends State<_OfferSheet> {
     }
     if (widget.current && !keep) {
       return [_message(none ? 'Сейчас тарифа нет' : 'Это ваш тариф. Если ничего не выбрать, он продлится сам')];
+    }
+    if (!o.available) {
+      return [
+        _message(o.topUp == null
+            ? 'Этот тариф можно выбрать, когда на балансе хватит денег на его оплату'
+            : 'Этот тариф можно выбрать, когда на балансе хватит денег на его оплату. '
+                'Биллинг советует пополнить на ${BalanceStore.format(o.topUp!)}'),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            onPressed: DemoMode.isEnabled.value
+                ? null
+                : () {
+                    // пополнение открывает кабинет, как ярлык «Пополнить»
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    QuickActionsService.paymentRequested.value++;
+                  },
+            child: const Text('Пополнить баланс'),
+          ),
+        ),
+      ];
     }
     if (DemoMode.isEnabled.value) {
       return [Text('В демо-режиме выбор тарифа недоступен', style: TextStyle(fontSize: 13, color: p.inkMute))];

@@ -31,6 +31,11 @@ const _order = """
 <input type="submit" class="btn" name="set" value="НЕТ"><br><br>
 </form></td></tr></tbody></table></body>""";
 
+// группа «Промо тарифы» договора с нулевым балансом из дампа 08.12.2026:
+// доступный тест-драйв со ссылкой и серые тарифы без ссылки с суммой доплаты
+const _lockedGroup = r"""
+<body><td id="aaatds"><hr><br><b class="r">в этой группе доступны только те тарифы, для которых на балансе достаточно средств их оплаты.</b><br><a href="?login=x&amp;oper=tarif"><font size="+0">Вернуться к списку групп тарифов</font></a><hr><br><table class="tlt"><tbody><tr><td><a class="btn7 --grey --full" href="?login=x&amp;oper=tarif&amp;gro=12&amp;pack=3181" onmouseover="tooltip.show(&quot;Описание тарифа:<br>Стоимость - 0 рублей за 14 дней<br>Скорость доступа - до 100 Мбит/сек&quot;);" onmouseout="tooltip.hide();"><font size="+0">Тест-драйв (0руб на 14 сут.)</font></a></td></tr><tr><td><a class="btn7 --grey --full" onmouseover="tooltip.show(&quot;Описание тарифа:<br>Стоимость - 600 рублей за квартал <br>(200 рублей в месяц)<br>Скорость доступа - до 100 Мбит/сек&quot;+&quot;<br><b class=r>недоступно для заказа <br>рекомендуется доплатить 610.00руб.</b>&quot;);" onmouseout="tooltip.hide();"><font color="gray" size="+0">Первый квартал 100М <br>(600руб на 91 сут.)</font></a></td></tr></tbody></table><br></td></body>""";
+
 void main() {
   test('группы тарифов: id, название и пояснение биллинга', () {
     final g = parseTariffGroups(_groups);
@@ -106,5 +111,18 @@ void main() {
     expect(d.tariff, 'Месяц 100М');
     expect(d.nextTariff, 'Квартал+Неделя 100М');
     expect(d.nextCharge, 3600);
+  });
+  test('тариф, на который не хватает баланса: без ссылки, но в списке и с суммой доплаты', () {
+    final o = parseTariffOffers(_lockedGroup);
+    expect(o.map((e) => e.name), ['Тест-драйв', 'Первый квартал 100М']);
+    expect(o[0].available, isTrue);
+    expect(o[0].topUp, isNull);
+    expect(o[1].available, isFalse);
+    expect(o[1].pack, isNull);
+    expect(o[1].price, 600);
+    expect(o[1].days, 91);
+    expect(o[1].topUp, 610.0);
+    // строки «недоступно» и «доплатить» показываем отдельно, не в описании
+    expect(o[1].details, ['(200 рублей в месяц)', 'Скорость доступа - до 100 Мбит/сек']);
   });
 }
