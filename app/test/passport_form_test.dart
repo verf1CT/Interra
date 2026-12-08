@@ -31,6 +31,18 @@ const _realBlock = r"""
 <input id="set" class="btn" type="submit" name="set" value="записать данные" disabled=""></form><br><br>
 </td></tr></tbody></table></body>""";
 
+// раздел тарифов того же договора из дампа 08.12.2026: та же форма, oper=tarif
+const _realTarif = r"""
+<body><table class="b-content"><tbody><tr><td id="aaatds"> На этой странице вы можете заказать себе следующий тариф.<br><br>
+<font size="-0"><iк>В течение действия тарифа можно выбрать следующий тарифный план, который вступит в силу сразу после завершения текущего.<br>
+</iк></font><br><br>Клиент: <span><b>Иванов Иван</b></span> (ЧЕКИСТОВ 4-50 / x)<br>
+<font>Действующий тариф: <span><b>Нет тарифа</b></span></font><br>
+<br><b class="p">Не хватает учётных данных.<br>Для выбора тарифа необходимо ввести паспортные данные.<br>Даты и серия/номер паспорта вводятся в строгом соответствии с указанным шаблоном<br></b><br>
+<form action="" method="POST"><input type="hidden" name="login" value="x"><input type="hidden" name="oper" value="tarif"> десять цифр, серия и номер паспорта <span title="Серия">СССС</span>-<span title="Номер">НННННН</span>: <input type="text" name="pasport" id="pasport" size="11" maxlength="11" placeholder="сссс-нннннн" pattern="\d{4}\D\d{6}" required="" value=""><br> дата когда выдан паспорт ДД.ММ.ГГГГ : <input type="text" name="paspwhod" id="paspwhod" size="11" maxlength="10" placeholder="дд.мм.гггг" pattern="\D*\d+\D\d+\D\d{4}\D*" required="" value=""><br> кем выдан паспорт : <input type="text" name="paspwhot" size="32" maxlength="250" required="" value=""><br> дата рождения абонента <span title="дату рождения заполнять обязательно">ДД.ММ.ГГГГ</span> : <input type="text" name="paspbir" id="paspbir" size="11" maxlength="10" placeholder="дд.мм.гггг" pattern="\D*\d+\D\d+\D\d{4}\D*" required="" value=""><br>
+<b>с <a href="https://pervouralsk.interra.ru/info/" target="_blank">Соглашением о предоставлении услуг</a> ознакомлен </b><input type="checkbox" onchange="if(this.checked){document.getElementById(&quot;set&quot;).disabled=false}else{document.getElementById(&quot;set&quot;).disabled=true}"><br><br>
+<input id="set" class="btn" type="submit" name="set" value="записать данные" disabled=""></form><br><br>
+</td></tr></tbody></table></body>""";
+
 void main() {
   test('форма паспорта: подписи полей, тип ввода, галочка и пояснения', () {
     final f = parsePassportForm(passportPage)!;
@@ -119,5 +131,15 @@ void main() {
           'paspwhot': 'УФМС',
           'paspbir': '03.04.1990',
         });
+  });
+  test('настоящий раздел тарифов без паспорта: групп нет, форма уходит в aaatarif', () {
+    expect(parseTariffGroups(_realTarif), isEmpty);
+    expect(CabinetParser.parseCurrentTariff(_realTarif), isNull);
+    final f = parsePassportForm(_realTarif)!;
+    expect(f.inputs.map((e) => e.name), ['pasport', 'paspwhod', 'paspwhot', 'paspbir']);
+    expect(f.inputs.last.label, 'дата рождения абонента ДД.ММ.ГГГГ');
+    expect(f.notes.first, 'Не хватает учётных данных.');
+    expect((f.script, f.oper), ('aaatarif', 'tarif'));
+    expect(f.fields, {'login': 'x', 'oper': 'tarif', 'set': 'записать данные'});
   });
 }
