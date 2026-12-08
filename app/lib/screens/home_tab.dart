@@ -431,7 +431,7 @@ class _BalanceHero extends StatelessWidget {
                       onTap: onPickAccount,
                       onLongPress: onDumpPages,
                     )
-                  : _CopyChip(account: account),
+                  : _CopyChip(account: account, onLongPress: onDumpPages),
             ),
             const SizedBox(height: 18),
             Text(
@@ -617,7 +617,8 @@ class _HeroChip extends StatelessWidget {
 /// номер договора с копированием: иконка морфится в галочку
 class _CopyChip extends StatefulWidget {
   final String? account;
-  const _CopyChip({required this.account});
+  final VoidCallback? onLongPress;
+  const _CopyChip({required this.account, this.onLongPress});
 
   @override
   State<_CopyChip> createState() => _CopyChipState();
@@ -639,7 +640,10 @@ class _CopyChipState extends State<_CopyChip> {
   @override
   Widget build(BuildContext context) {
     final a = widget.account;
-    return Pressable(
+    // дамп страниц и у договора без выбора счёта, как у чипа выбора договора
+    return GestureDetector(
+      onLongPress: widget.onLongPress,
+      child: Pressable(
       onTap: a == null ? null : _copy,
       semanticLabel: a == null ? null : 'Скопировать номер лицевого счёта',
       child: AnimatedContainer(
@@ -677,6 +681,7 @@ class _CopyChipState extends State<_CopyChip> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
