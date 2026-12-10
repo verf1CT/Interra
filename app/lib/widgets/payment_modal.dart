@@ -11,16 +11,22 @@ class PaymentModal extends StatefulWidget {
   final String account;
   final String? recommendedAmount;
 
+  /// подпись к сумме: биллинг рекомендует её для включения услуг, либо
+  /// её не хватает на ближайшее списание
+  final String recommendedLabel;
+
   const PaymentModal({
     super.key,
     required this.account,
     this.recommendedAmount,
+    this.recommendedLabel = 'Рекомендуемая сумма для включения услуг',
   });
 
   static Future<void> show(
     BuildContext context, {
     required String account,
     String? recommendedAmount,
+    String recommendedLabel = 'Рекомендуемая сумма для включения услуг',
   }) {
     return showModalBottomSheet(
       context: context,
@@ -29,6 +35,7 @@ class PaymentModal extends StatefulWidget {
       builder: (_) => PaymentModal(
         account: account,
         recommendedAmount: recommendedAmount,
+        recommendedLabel: recommendedLabel,
       ),
     );
   }
@@ -272,7 +279,7 @@ class _PaymentModalState extends State<PaymentModal> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Рекомендуемая сумма для включения услуг: ${widget.recommendedAmount}',
+              '${widget.recommendedLabel}: ${widget.recommendedAmount}',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.danger),
             ),
           ),

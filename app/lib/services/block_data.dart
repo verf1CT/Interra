@@ -225,3 +225,32 @@ String softBlockWording(String s) {
   }
   return out;
 }
+
+enum BlockKind { suspend, resume, cancel, other }
+
+/// что делает кнопка биллинга: по ней красим кнопку и показываем статус
+BlockKind blockActionKind(String label) {
+  final l = label.toLowerCase().trim();
+  if (l == 'нет' || l.startsWith('отмен')) return BlockKind.cancel;
+  if (l.contains('разблокир') || l.contains('снять') ||
+      (l.contains('включить') && !l.contains('отключить'))) {
+    return BlockKind.resume;
+  }
+  if (l == 'да' || l.contains('отключить') || l.contains('заблокировать')) return BlockKind.suspend;
+  return BlockKind.other;
+}
+
+/// одна строка человеческим языком вместо абзацев биллинга; null - раздел
+/// незнакомый, тогда показываем текст биллинга как есть
+String? blockSummary(String title) {
+  final t = title.toLowerCase();
+  if (t.contains('долгосроч')) {
+    return 'На отпуск: дни тарифа не сгорают, срок сдвигается. '
+        'Не чаще раза в три месяца, дольше двух месяцев - тариф отключится';
+  }
+  if (t.contains('краткосроч')) {
+    return 'Отключить и включить интернет можно в любой момент, например на ночь для детей. '
+        'Дни тарифа при этом идут';
+  }
+  return null;
+}

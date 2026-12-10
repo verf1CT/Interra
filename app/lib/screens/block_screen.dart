@@ -9,6 +9,7 @@ import '../services/demo_mode.dart';
 import '../services/parental_code.dart';
 import '../theme.dart';
 import '../widgets/app_sheets.dart';
+import '../widgets/design_system.dart';
 import '../widgets/motion_kit.dart';
 import '../widgets/passport_form_sheet.dart';
 
@@ -33,6 +34,9 @@ class _BlockScreenState extends State<BlockScreen> {
   /// что биллинг ответил на последнюю кнопку
   List<String> _reply = const [];
   String? _busy;
+
+  /// разделы, у которых раскрыт полный текст биллинга
+  final Set<String> _open = {};
 
   @override
   void initState() {
@@ -231,6 +235,16 @@ class _BlockScreenState extends State<BlockScreen> {
             ),
             const SizedBox(height: 12),
           ],
+          if (_stateLine() case final st?) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PulseDot(
+                color: st ? AppColors.accent : AppColors.ok,
+                label: st ? 'Интернет приостановлен' : 'Интернет работает',
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           for (final s in _sections) ...[
             _section(s),
             const SizedBox(height: 12),
@@ -250,15 +264,27 @@ class _BlockScreenState extends State<BlockScreen> {
         children: [
           if (s.title.isNotEmpty)
             Text(_soft(s.title), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.ink)),
-          for (final l in s.lines) ...[
+          if (blockSummary(s.title) case final sum?) ...[
             const SizedBox(height: 6),
-            Text(_soft(l), style: TextStyle(fontSize: 13.5, color: p.inkMute, height: 1.4)),
-          ],
-          if (s.warning != null) ...[
-            const SizedBox(height: 6),
-            Text(_soft(s.warning!),
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.danger, height: 1.4)),
-          ],
+            Text(sum, style: TextStyle(fontSize: 14, color: p.ink, height: 1.4)),
+            if (s.lines.isNotEmpty || s.warning != null) ...[
+              if (_open.contains(s.title)) ..._billingText(s),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    padding: EdgeInsets.zero,
+                    foregroundColor: p.inkMute,
+                  ),
+                  onPressed: () => setState(() =>
+                      _open.contains(s.title) ? _open.remove(s.title) : _open.add(s.title)),
+                  child: Text(_open.contains(s.title) ? 'Скрыть' : 'Подробнее'),
+                ),
+              ),
+            ],
+          ] else
+            ..._billingText(s),
           for (final group in _forms(s.actions)) ...[
             if (group.first.hint != null) ...[
               const SizedBox(height: 12),
@@ -297,10 +323,7 @@ class _BlockScreenState extends State<BlockScreen> {
                 height: 48,
                 child: _busy == a.label
                     ? const Center(child: CircularProgressIndicator(color: AppColors.brand))
-                    : OutlinedButton(
-                        onPressed: _busy != null ? null : () => _press(s, a),
-                        child: Text(_soft(_cap(a.label)), textAlign: TextAlign.center),
-                      ),
+                    : _button(s, a),
               ),
             ],
           ],
@@ -325,6 +348,52 @@ class _BlockScreenState extends State<BlockScreen> {
         ],
       ),
     );
+  }
+}
+
+extension on _BlockScreenState {
+  /// приостановлен ли интернет сейчас - по кнопкам, которые показал биллинг.
+  /// null - по странице не понять (например, открыт вопрос «да/нет»)
+  bool? _stateLine() {
+    final kinds = [for (final s in _sections) for (final a in s.actions) blockActionKind(a.label)];
+    if (kinds.contains(BlockKind.resume)) return true;
+    if (kinds.contains(BlockKind.suspend)) return false;
+    return null;
+  }
+
+  List<Widget> _billingText(BlockSection s) {
+    final p = context.p;
+    return [
+      for (final l in s.lines) ...[
+        const SizedBox(height: 6),
+        Text(_soft(l), style: TextStyle(fontSize: 13.5, color: p.inkMute, height: 1.4)),
+      ],
+      if (s.warning != null) ...[
+        const SizedBox(height: 6),
+        Text(_soft(s.warning!),
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.ink, height: 1.4)),
+      ],
+    ];
+  }
+
+  /// отключение - красное, включение - фирменное, «нет» - просто текстом
+  Widget _button(BlockSection s, BlockAction a) {
+    final label = Text(_soft(_cap(a.label)), textAlign: TextAlign.center);
+    final onPressed = _busy != null ? null : () => _press(s, a);
+    return switch (blockActionKind(a.label)) {
+      BlockKind.suspend => FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
+          onPressed: onPressed,
+          child: label,
+        ),
+      BlockKind.resume => FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.brand, foregroundColor: Colors.white),
+          onPressed: onPressed,
+          child: label,
+        ),
+      BlockKind.cancel => TextButton(onPressed: onPressed, child: label),
+      BlockKind.other => OutlinedButton(onPressed: onPressed, child: label),
+    };
   }
 }
 

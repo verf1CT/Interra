@@ -387,6 +387,7 @@ class _BalanceHero extends StatelessWidget {
     final restricted = data.isRestricted;
     final negative = data.balance < 0;
     final next = data.nextPaymentDate;
+    final lack = lackBeforeCharge(data.balance, data.nextCharge, next, DateTime.now());
     final String? warning = data.suspended != null
         ? 'Интернет приостановлен. Включить его можно в разделе «Услуги»'
         : restricted
@@ -395,12 +396,16 @@ class _BalanceHero extends StatelessWidget {
             : 'Услуги приостановлены. Пополните баланс, чтобы включить')
         : negative
             ? 'Баланс отрицательный, пополните${next != null && next.isAfter(DateTime.now()) ? ' до ${shortDate(next)}' : ''}'
-            : null;
+            : lack != null
+                ? 'Не хватает на списание ${shortDate(next!)}: пополните на ${BalanceStore.format(lack)}'
+                : null;
+    // деньги на исходе - плашка красная, а не нейтральная, чтобы её не пролистали
+    final moneyWarning = !restricted && data.suspended == null && (negative || lack != null);
     final account =
         (data.account.isNotEmpty && data.account != '-') ? data.account : null;
     final multi = data.accounts.length > 1;
 
-    final address = data.address.isNotEmpty ? data.address : null;
+    final address = data.address.isNotEmpty ? prettyAddress(data.address) : null;
 
     const radius = 26.0;
     return BorderBeam(
@@ -478,12 +483,14 @@ class _BalanceHero extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.16),
+                  color: moneyWarning
+                      ? AppColors.danger.withValues(alpha: 0.85)
+                      : Colors.black.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline_rounded,
+                    Icon(moneyWarning ? Icons.error_outline_rounded : Icons.info_outline_rounded,
                         color: Colors.white, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
@@ -525,7 +532,9 @@ class _BalanceHero extends StatelessWidget {
                             child: Text(
                               restricted && data.recommendedPayment != null
                                   ? 'Оплатить ${data.recommendedPayment}'
-                                  : 'Пополнить',
+                                  : lack != null && !negative
+                                      ? 'Пополнить на ${BalanceStore.format(lack)}'
+                                      : 'Пополнить',
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 15.5,

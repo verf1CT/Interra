@@ -158,3 +158,20 @@ String greeting(DateTime now) {
   if (h >= 18 && h < 23) return 'Добрый вечер';
   return 'Доброй ночи';
 }
+
+/// сколько не хватает на ближайшее списание. null - денег хватает, списание
+/// неизвестно или его дата уже прошла
+double? lackBeforeCharge(double balance, double? charge, DateTime? next, DateTime now) {
+  if (charge == null || charge <= 0 || next == null || !next.isAfter(now)) return null;
+  if (balance >= charge) return null;
+  return charge - balance;
+}
+
+/// биллинг пишет адрес капсом («СТРОИТЕЛЕЙ 22-29»): в интерфейсе слова с
+/// заглавной, хвостовой дефис без квартиры убираем. смешанный регистр не трогаем
+String prettyAddress(String s) {
+  var a = s.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'\s*-$'), '');
+  if (a != a.toUpperCase()) return a;
+  return a.toLowerCase().replaceAllMapped(
+      RegExp(r'(^|[\s(.,"«-])(\p{L})', unicode: true), (m) => '${m[1]}${m[2]!.toUpperCase()}');
+}

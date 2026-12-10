@@ -180,11 +180,19 @@ class _CabinetScreenState extends State<CabinetScreen> with WidgetsBindingObserv
   }
 
   Future<void> _openPayment() async {
-    final account = _data?.account ?? '';
+    final d = _data;
+    final account = d?.account ?? '';
+    // биллинг не рекомендовал сумму - подставляем, сколько не хватает на списание
+    final lack = d == null || d.recommendedPayment != null
+        ? null
+        : lackBeforeCharge(d.balance, d.nextCharge, d.nextPaymentDate, DateTime.now());
     await PaymentModal.show(
       context,
       account: account,
-      recommendedAmount: _data?.recommendedPayment,
+      recommendedAmount: lack != null ? '${lack.ceil()} ₽' : d?.recommendedPayment,
+      recommendedLabel: lack != null
+          ? 'Не хватает на ближайшее списание'
+          : 'Рекомендуемая сумма для включения услуг',
     );
   }
 
@@ -590,8 +598,8 @@ class _AccountPickerBodyState extends State<_AccountPickerBody> {
                         final number = info?.number ??
                             (DemoMode.isEnabled.value ? acc.accountId : '');
                         final address = acc.address.isNotEmpty
-                            ? acc.address
-                            : (info?.address ?? '');
+                            ? prettyAddress(acc.address)
+                            : prettyAddress(info?.address ?? '');
                         return _AccountRow(
                           account: acc,
                           number: number,
