@@ -382,11 +382,14 @@ class _BalanceHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    // плашка только по фактам: биллинг сам написал об ограничении или баланс в минусе
+    // плашка только по фактам: биллинг сам написал о приостановке или
+    // ограничении, или баланс в минусе
     final restricted = data.isRestricted;
     final negative = data.balance < 0;
     final next = data.nextPaymentDate;
-    final String? warning = restricted
+    final String? warning = data.suspended != null
+        ? 'Интернет приостановлен. Включить его можно в разделе «Услуги»'
+        : restricted
         ? (data.recommendedPayment != null
             ? 'Услуги приостановлены. Для включения внесите ${data.recommendedPayment}'
             : 'Услуги приостановлены. Пополните баланс, чтобы включить')

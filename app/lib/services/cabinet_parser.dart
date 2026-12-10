@@ -50,6 +50,10 @@ class CabinetData {
   /// абонент заказал смену; null - смена не заказана
   final String? nextTariff;
 
+  /// статус приостановки, который биллинг пишет красным в строке «Клиент»
+  /// («Краткосрочная блокировка»); null - интернет не приостановлен
+  final String? suspended;
+
   CabinetData({
     required this.balance,
     required this.account,
@@ -65,6 +69,7 @@ class CabinetData {
     this.nextPaymentDate,
     this.nextCharge,
     this.nextTariff,
+    this.suspended,
   });
 
   CabinetData copyWith({
@@ -89,6 +94,7 @@ class CabinetData {
         nextPaymentDate: nextPaymentDate,
         nextCharge: nextCharge,
         nextTariff: nextTariff,
+        suspended: suspended,
       );
 }
 
@@ -777,6 +783,17 @@ class CabinetParser {
       }
     }
 
+    // на приостановленной учётке в строке «Клиент» вместо имени красный статус,
+    // фио при этом идёт отдельной строкой ниже
+    String? suspended;
+    for (final tr in rowsToScan) {
+      final cells = tr.querySelectorAll('td, th');
+      if (cells.length < 2 || !cells[0].text.trim().toLowerCase().startsWith('клиент')) continue;
+      final v = cells[1].text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (isStatusText(v)) suspended = v;
+      break;
+    }
+
     final needsPassport = text.contains('Не хватает учётных данных') ||
         text.contains('ввести паспортные данные') ||
         (text.contains('паспортные данные') && text.contains('выбора тарифа'));
@@ -793,6 +810,7 @@ class CabinetParser {
       recommendedPayment: recommendedPayment,
       accounts: parsedAccounts,
       rawHtml: htmlString,
+      suspended: suspended,
       nextPaymentDate: foundNextDate,
       nextCharge: foundNextCharge,
       nextTariff: foundNextTariff,
