@@ -153,10 +153,10 @@ export class MaxClient {
   }
 
   // Подписка на Webhook обновлений
-  async setWebhook(webhookUrl) {
+  async setWebhook(webhookUrl, secret = process.env.BOT_WEBHOOK_SECRET) {
     return await this.call('/subscriptions', {
       method: 'POST',
-      body: { url: webhookUrl }
+      body: { url: webhookUrl, ...(secret ? { secret } : {}) }
     });
   }
 

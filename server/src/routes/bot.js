@@ -4,6 +4,8 @@ import { TelegramClient } from '../bot/telegramClient.js';
 import { TelegramHandler } from '../bot/telegramHandler.js';
 import { MaxClient } from '../bot/maxClient.js';
 import { MaxHandler } from '../bot/maxHandler.js';
+import { requireAdmin, requireWebhookSecret } from '../middleware/auth.js';
+import { mockAllowed } from '../bot/mockGuard.js';
 
 export const botRouter = express.Router();
 
@@ -27,8 +29,14 @@ botRouter.get('/status', (req, res) => {
   });
 });
 
+// на заглушке биллинга живые апдейты не обрабатываем, см. mockGuard.js
+function requireRealBilling(req, res, next) {
+  if (!mockAllowed(engine)) return res.status(503).json({ error: 'бот без биллинга выключен' });
+  next();
+}
+
 // Платформа MAX Webhook (business.max.ru / platform-api2.max.ru)
-botRouter.post('/max/webhook', async (req, res) => {
+botRouter.post('/max/webhook', requireWebhookSecret, requireRealBilling, async (req, res) => {
   res.status(200).send('OK');
 
   if (req.body) {
@@ -41,7 +49,7 @@ botRouter.post('/max/webhook', async (req, res) => {
 });
 
 // Telegram Webhook (если включен)
-botRouter.post('/webhook', async (req, res) => {
+botRouter.post('/webhook', requireWebhookSecret, requireRealBilling, async (req, res) => {
   res.status(200).send('OK');
 
   if (req.body) {
@@ -53,8 +61,8 @@ botRouter.post('/webhook', async (req, res) => {
   }
 });
 
-// Эндпоинт симуляции для тестирования
-botRouter.post('/simulate', async (req, res) => {
+// симуляция диалога: отдаёт сессию со всеми переменными, поэтому только для админа
+botRouter.post('/simulate', requireAdmin, async (req, res) => {
   const { userId = 'web-test-user', action = 'start', stepId, text, buttonValue } = req.body;
 
   try {

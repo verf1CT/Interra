@@ -1,6 +1,7 @@
 // Запуск Telegram-бота в режиме Long Polling (для локальной разработки и автономного запуска)
 import 'dotenv/config';
 import { BotEngine } from './botEngine.js';
+import { exitIfMock } from './mockGuard.js';
 import { TelegramClient } from './telegramClient.js';
 import { TelegramHandler } from './telegramHandler.js';
 
@@ -14,6 +15,7 @@ if (!token) {
 }
 
 const engine = new BotEngine();
+exitIfMock(engine);
 const tgClient = new TelegramClient(token);
 const tgHandler = new TelegramHandler(engine, tgClient);
 

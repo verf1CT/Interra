@@ -62,8 +62,9 @@ export class TelegramClient {
     });
   }
 
-  async setWebhook(url) {
-    return await this.call('setWebhook', { url });
+  // secret_token телеграм присылает в заголовке, его проверяет requireWebhookSecret
+  async setWebhook(url, secret = process.env.BOT_WEBHOOK_SECRET) {
+    return await this.call('setWebhook', { url, ...(secret ? { secret_token: secret } : {}) });
   }
 
   async getUpdates(offset = 0, timeout = 30) {

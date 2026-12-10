@@ -10,10 +10,24 @@ export class BotEngine {
     this.crm = options.crm || new CrmService(options.crmConfig);
     this.payment = options.payment || new PaymentService(options.paymentConfig);
     this.sessions = new Map(); // key: userId -> session state
+    // без срока жизни Map копил бы всех, кто когда-либо писал боту
+    this.sessionTtlMs = options.sessionTtlMs ?? 24 * 60 * 60 * 1000;
+    this.lastSweep = Date.now();
+  }
+
+  /** удаляет сессии, которых не трогали дольше sessionTtlMs */
+  sweepSessions(now = Date.now()) {
+    for (const [id, s] of this.sessions) {
+      if (now - (s.touchedAt ?? 0) > this.sessionTtlMs) this.sessions.delete(id);
+    }
+    this.lastSweep = now;
   }
 
   // Получить или инициализировать сессию пользователя
   getSession(userId) {
+    const now = Date.now();
+    // чистка по ходу дела раз в 10 минут, без отдельного таймера
+    if (now - this.lastSweep > 10 * 60 * 1000) this.sweepSessions(now);
     if (!this.sessions.has(userId)) {
       this.sessions.set(userId, {
         userId,
@@ -47,7 +61,9 @@ export class BotEngine {
         }
       });
     }
-    return this.sessions.get(userId);
+    const session = this.sessions.get(userId);
+    session.touchedAt = now;
+    return session;
   }
 
   // Сброс сессии

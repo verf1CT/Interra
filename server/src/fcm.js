@@ -22,6 +22,16 @@ if (config.firebaseServiceAccount && fs.existsSync(config.firebaseServiceAccount
 
 export const fcmEnabled = () => enabled;
 
+// токен мёртв только по этим кодам. invalid-argument сюда не входит: его FCM
+// отдаёт и на битое сообщение (кривой imageUrl, большой data), и тогда под
+// удаление попала бы вся пачка живых токенов
+const DEAD_TOKEN_CODES = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+]);
+
+export const isDeadTokenError = (code) => DEAD_TOKEN_CODES.has(code);
+
 /**
  * рассылает push на список токенов. возвращает {successCount, failureCount}.
  * Невалидные/отписавшиеся токены автоматически удаляются из БД
@@ -69,16 +79,7 @@ export async function sendToTokens(tokens, { title, body, data, imageUrl }) {
     failureCount += res.failureCount;
 
     res.responses.forEach((r, idx) => {
-      if (!r.success) {
-        const code = r.error?.code || '';
-        if (
-          code === 'messaging/registration-token-not-registered' ||
-          code === 'messaging/invalid-registration-token' ||
-          code === 'messaging/invalid-argument'
-        ) {
-          deleteDevice(batch[idx]);
-        }
-      }
+      if (!r.success && isDeadTokenError(r.error?.code)) deleteDevice(batch[idx]);
     });
   }
 

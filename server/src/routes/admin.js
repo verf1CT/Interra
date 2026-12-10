@@ -78,9 +78,15 @@ adminRouter.post('/broadcast', async (req, res) => {
     return res.json({ ok: true, scheduled: true, id: r.lastInsertRowid, sendAt: when.toISOString() });
   }
 
-  // немедленная отправка
-  const result = await runBroadcast({ title, body, target, data, imageUrl, link });
-  res.json({ ok: true, ...result });
+  // немедленная отправка. express 4 не ловит ошибки async-обработчиков: без
+  // try отказ firebase стал бы unhandled rejection и уронил бы весь процесс
+  try {
+    const result = await runBroadcast({ title, body, target, data, imageUrl, link });
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    console.error('[admin] рассылка не ушла:', e);
+    res.status(502).json({ error: 'Рассылка не отправлена: ' + (e?.message || 'ошибка FCM') });
+  }
 });
 
 /** GET /api/admin/scheduled - ожидающие отправки рассылки. */

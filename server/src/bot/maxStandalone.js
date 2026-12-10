@@ -1,6 +1,7 @@
 // Запуск бота платформы MAX (business.max.ru) в автономном режиме Long Polling
 import 'dotenv/config';
 import { BotEngine } from './botEngine.js';
+import { exitIfMock } from './mockGuard.js';
 import { MaxClient } from './maxClient.js';
 import { MaxHandler } from './maxHandler.js';
 
@@ -14,6 +15,7 @@ if (!token) {
 }
 
 const engine = new BotEngine();
+exitIfMock(engine);
 const maxClient = new MaxClient(token);
 const maxHandler = new MaxHandler(engine, maxClient);
 

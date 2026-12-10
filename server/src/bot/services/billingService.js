@@ -24,14 +24,14 @@ export class BillingService {
       contract_id: '504600',
       account_id: '10099',
       username: '10099call',
-      full_name: 'Михайлов Александр',
+      full_name: 'Иванов Иван',
       user_city: 'Первоуральск',
-      address: 'г. Первоуральск, ул. Трубников 24',
+      address: 'г. Первоуральск, ул. Ленина 1',
       balance_amount: '650.00',
       tariff_name: 'Комфорт 200 + ТВ',
       tariff_price: '550.00',
       addon_price: '100.00',
-      switch_ip: '94.190.43.32',
+      switch_ip: '192.0.2.10', // адрес из документационного диапазона, не живой коммутатор
       switch_port: 'Fa0/12'
     };
   }

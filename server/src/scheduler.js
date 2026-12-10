@@ -1,4 +1,4 @@
-import { dueScheduled, markScheduledSent } from './db.js';
+import { dueScheduled, markScheduledSent, markScheduledFailed } from './db.js';
 import { runBroadcast } from './broadcast.js';
 
 const TICK_MS = Number(process.env.SCHEDULER_TICK_MS) || 30_000;
@@ -29,6 +29,7 @@ async function tick() {
       );
     } catch (e) {
       console.error(`[scheduler] ошибка рассылки #${row.id}:`, e);
+      markScheduledFailed(row.id);
     }
   }
 }

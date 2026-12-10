@@ -46,7 +46,7 @@ db.exec(`
     target_type  TEXT NOT NULL,
     target_value TEXT,
     send_at      TEXT NOT NULL,               -- ISO-время (UTC), когда отправить
-    status       TEXT NOT NULL DEFAULT 'pending', -- pending | sent | canceled
+    status       TEXT NOT NULL DEFAULT 'pending', -- pending | sent | canceled | failed
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -248,6 +248,11 @@ export function dueScheduled(nowIso) {
   return db
     .prepare("SELECT * FROM scheduled_broadcasts WHERE status = 'pending' AND send_at <= ? ORDER BY send_at ASC")
     .all(nowIso);
+}
+
+/** рассылка упала при отправке: видно в базе, а не числится отправленной */
+export function markScheduledFailed(id) {
+  return db.prepare("UPDATE scheduled_broadcasts SET status = 'failed' WHERE id = ?").run(id);
 }
 
 export function markScheduledSent(id) {
