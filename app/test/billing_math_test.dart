@@ -72,6 +72,9 @@ void main() {
   test('firstName и приветствие', () {
     expect(firstName('Иванов Иван Иванович'), 'Иван');
     expect(firstName('Абонент'), isNull);
+    // статус приостановленной учётки вместо фио
+    expect(firstName('Пользовательская блокировка'), isNull);
+    expect(firstName('Учётная запись заблокирована'), isNull);
     expect(firstName('Иванов И.И. (Дача)'), isNull);
     expect(greeting(DateTime(2026, 1, 1, 8)), 'Доброе утро');
     expect(greeting(DateTime(2026, 1, 1, 20)), 'Добрый вечер');

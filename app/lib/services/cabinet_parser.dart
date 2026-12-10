@@ -451,6 +451,8 @@ class CabinetParser {
         lower.contains('отдел')) {
       return false;
     }
+    // на приостановленной учётке биллинг пишет статус там, где обычно фио
+    if (isStatusText(s)) return false;
     return true;
   }
 

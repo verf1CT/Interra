@@ -74,4 +74,13 @@ void main() {
     expect(blockCodeRejected(const ['Неверный код родительского контроля'], const []), isTrue);
     expect(blockCodeRejected(const ['интернет отключён'], parseBlockPage(_page)), isFalse);
   });
+
+  test('в текстах биллинга «блокировка» становится «приостановкой»', () {
+    expect(softBlockWording('Краткосрочная блокировка'), 'Краткосрочная приостановка');
+    expect(softBlockWording('Данной блокировкой можно пользоваться'), 'Данной приостановкой можно пользоваться');
+    expect(softBlockWording('заблокировать учётную запись'), 'приостановить учётную запись');
+    expect(softBlockWording('Учётная запись заблокирована'), 'Учётная запись приостановлена');
+    expect(softBlockWording('дни, проведённые в блоке'), 'дни, проведённые на приостановке');
+    expect(softBlockWording('Отключить интернет?'), 'Отключить интернет?');
+  });
 }

@@ -132,9 +132,15 @@ MonthTotals totalsForMonth(List<PaymentItem> items, int year, int month) {
   return MonthTotals(inc, exp);
 }
 
+/// статус учётки вместо фио: на приостановленной биллинг пишет
+/// «блокировка» там, где обычно имя, и приложение здоровалось «Добрый день, Блокировка»
+bool isStatusText(String s) =>
+    RegExp(r'блокир|приостанов|отключ|ограничен', caseSensitive: false).hasMatch(s);
+
 /// имя для приветствия: из «Иванов Иван Иванович» берём «Иван».
 /// для служебных имён и одного слова возвращаем null
 String? firstName(String fullName) {
+  if (isStatusText(fullName)) return null;
   final parts = fullName.trim().split(RegExp(r'\s+'));
   if (parts.length < 2) return null;
   // инициалы («И.И.») - не имя, обращаться так нельзя

@@ -204,3 +204,24 @@ bool blockCodeRejected(List<String> reply, List<BlockSection> after) => [
           if (a.hint != null) a.hint!,
       ],
     ].any((l) => l.toLowerCase().contains('невер'));
+
+/// «блокировка» в текстах биллинга -> «приостановка», с сохранением падежа и
+/// заглавной буквы. «разблокировать» становится «снять приостановку»
+String softBlockWording(String s) {
+  const pairs = [
+    ('разблокировать', 'снять приостановку'),
+    ('разблокирован', 'возобновлен'),
+    ('заблокировать', 'приостановить'),
+    ('заблокирован', 'приостановлен'),
+    ('блокировк', 'приостановк'),
+    ('в блоке', 'на приостановке'),
+  ];
+  var out = s;
+  for (final (from, to) in pairs) {
+    out = out.replaceAllMapped(RegExp(from, caseSensitive: false), (m) {
+      final word = m.group(0)!;
+      return word[0] == word[0].toUpperCase() ? to[0].toUpperCase() + to.substring(1) : to;
+    });
+  }
+  return out;
+}

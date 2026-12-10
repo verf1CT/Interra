@@ -80,6 +80,10 @@ class _BlockScreenState extends State<BlockScreen> {
 
   String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
+  /// текст биллинга как есть, только «блокировка» -> «приостановка»:
+  /// так раздел называется в приложении, а «блокировка» звучит как наказание
+  String _soft(String s) => softBlockWording(s);
+
   /// код, введённый последним: биллинг может спросить его ещё раз в следующей форме
   final _code = TextEditingController();
 
@@ -102,25 +106,23 @@ class _BlockScreenState extends State<BlockScreen> {
           const SnackBar(content: Text('Введите код из sms')));
       return;
     }
-    // своё подтверждение - перед блоком, запросом sms и отключением без кода.
-    // с кодом подтверждением служит сам ввод, на «Да» и «Нет» биллинг спрашивает сам
+    // своё подтверждение - только перед долгосрочной и запросом sms.
+    // «Отключить интернет» биллинг сам переспрашивает «Да/Нет», второй
+    // вопрос подряд абоненты называли лишним
     final label = action.label.toLowerCase();
     final long = label.contains('заблокировать');
     final sms = label.contains('код') && !action.needsCode;
-    final off = label.contains('отключить') && !action.needsCode;
-    if (long || sms || off) {
+    if (long || sms) {
       final ok = await showConfirmSheet(
         context,
         icon: sms ? Icons.sms_outlined : Icons.lock_outline_rounded,
-        title: _cap(action.label),
+        title: _soft(_cap(action.label)),
         message: long
             ? 'Интернет отключится, пока приостановка не снята. Пользоваться ей можно не чаще раза в три месяца, '
                 'а если она продлится больше двух месяцев, тариф отключится'
-            : off
-                ? 'Интернет отключится, пока его не включат обратно'
-                : 'Биллинг пришлёт sms с кодом на номер из кабинета',
-        confirmLabel: _cap(action.label),
-        danger: long || off,
+            : 'Биллинг пришлёт sms с кодом на номер из кабинета',
+        confirmLabel: _soft(_cap(action.label)),
+        danger: long,
       );
       if (!ok || !mounted) return;
     }
@@ -223,7 +225,7 @@ class _BlockScreenState extends State<BlockScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final l in _reply)
-                    Text(_cap(l), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink, height: 1.35)),
+                    Text(_soft(_cap(l)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink, height: 1.35)),
                 ],
               ),
             ),
@@ -247,14 +249,14 @@ class _BlockScreenState extends State<BlockScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (s.title.isNotEmpty)
-            Text(s.title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.ink)),
+            Text(_soft(s.title), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.ink)),
           for (final l in s.lines) ...[
             const SizedBox(height: 6),
-            Text(l, style: TextStyle(fontSize: 13.5, color: p.inkMute, height: 1.4)),
+            Text(_soft(l), style: TextStyle(fontSize: 13.5, color: p.inkMute, height: 1.4)),
           ],
           if (s.warning != null) ...[
             const SizedBox(height: 6),
-            Text(s.warning!,
+            Text(_soft(s.warning!),
                 style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.danger, height: 1.4)),
           ],
           for (final group in _forms(s.actions)) ...[
@@ -262,7 +264,7 @@ class _BlockScreenState extends State<BlockScreen> {
               const SizedBox(height: 12),
               // биллинг пишет ошибку кода в той же форме: её выделяем
               for (final line in group.first.hint!.split('\n'))
-                Text(_cap(line),
+                Text(_soft(_cap(line)),
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -297,7 +299,7 @@ class _BlockScreenState extends State<BlockScreen> {
                     ? const Center(child: CircularProgressIndicator(color: AppColors.brand))
                     : OutlinedButton(
                         onPressed: _busy != null ? null : () => _press(s, a),
-                        child: Text(_cap(a.label), textAlign: TextAlign.center),
+                        child: Text(_soft(_cap(a.label)), textAlign: TextAlign.center),
                       ),
               ),
             ],
