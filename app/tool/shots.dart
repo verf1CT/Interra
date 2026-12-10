@@ -69,6 +69,15 @@ void main() {
   }
 
   Future<void> snap(WidgetTester tester, GlobalKey key, String name) async {
+    // тестовая обвязка рисует тени сплошной полосой без размытия - на кадрах
+    // это серая подложка под карточками, которой на телефоне нет. к концу
+    // теста флаг обязан вернуться, иначе обвязка роняет тест
+    debugDisableShadows = false;
+    void repaint(RenderObject o) {
+      o.markNeedsPaint();
+      o.visitChildren(repaint);
+    }
+    repaint(key.currentContext!.findRenderObject()!);
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.runAsync(() async {
       final boundary =
@@ -77,6 +86,7 @@ void main() {
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       await File('$outDir/$name.png').writeAsBytes(data!.buffer.asUint8List());
     });
+    debugDisableShadows = true;
   }
 
   Future<GlobalKey> open(WidgetTester tester, Brightness b, Widget home) async {

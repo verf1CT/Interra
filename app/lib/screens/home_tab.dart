@@ -399,7 +399,7 @@ class _BalanceHero extends StatelessWidget {
             : lack != null
                 ? 'Не хватает на списание ${shortDate(next!)}: пополните на ${BalanceStore.format(lack)}'
                 : null;
-    // деньги на исходе - плашка красная, а не нейтральная, чтобы её не пролистали
+    // деньги на исходе - красная иконка: сплошной красный на синем спорит с градиентом
     final moneyWarning = !restricted && data.suspended == null && (negative || lack != null);
     final account =
         (data.account.isNotEmpty && data.account != '-') ? data.account : null;
@@ -483,15 +483,13 @@ class _BalanceHero extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: moneyWarning
-                      ? AppColors.danger.withValues(alpha: 0.85)
-                      : Colors.black.withValues(alpha: 0.16),
+                  color: Colors.black.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
-                    Icon(moneyWarning ? Icons.error_outline_rounded : Icons.info_outline_rounded,
-                        color: Colors.white, size: 18),
+                    Icon(moneyWarning ? Icons.error_rounded : Icons.info_outline_rounded,
+                        color: moneyWarning ? const Color(0xFFFFB4A8) : Colors.white, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(

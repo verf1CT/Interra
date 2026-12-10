@@ -210,10 +210,12 @@ class _PaymentsHistoryScreenState extends State<PaymentsHistoryScreen> {
               month: latest,
               totals: totalsForMonth(_payments, latest.year, latest.month),
             )),
-            const SizedBox(height: 22),
+            const SizedBox(height: 10),
           ],
           for (final (gi, e) in groups.entries.indexed) ...[
-            PillSectionHeader(e.key),
+            // месяц сводки уже подписан в ней самой, второй заголовок подряд не нужен
+            if (gi > 0 || latest == null || e.key != monthTitle(latest))
+              PillSectionHeader(e.key),
             StaggerIn(index: gi + 1, child: _MonthCard(items: e.value)),
             const SizedBox(height: 18),
           ],

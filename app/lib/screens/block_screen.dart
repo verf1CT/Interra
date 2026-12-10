@@ -9,7 +9,6 @@ import '../services/demo_mode.dart';
 import '../services/parental_code.dart';
 import '../theme.dart';
 import '../widgets/app_sheets.dart';
-import '../widgets/design_system.dart';
 import '../widgets/motion_kit.dart';
 import '../widgets/passport_form_sheet.dart';
 
@@ -236,14 +235,20 @@ class _BlockScreenState extends State<BlockScreen> {
             const SizedBox(height: 12),
           ],
           if (_stateLine() case final st?) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: PulseDot(
-                color: st ? AppColors.accent : AppColors.ok,
-                label: st ? 'Интернет приостановлен' : 'Интернет работает',
+            // обычной строкой, без значка-пилюли: статус тут один и не меняется на глазах
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+              child: Text.rich(
+                TextSpan(children: [
+                  const TextSpan(text: 'Сейчас интернет '),
+                  TextSpan(
+                    text: st ? 'приостановлен' : 'включён',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: context.p.ink),
+                  ),
+                ]),
+                style: TextStyle(fontSize: 15, color: context.p.inkMute),
               ),
             ),
-            const SizedBox(height: 12),
           ],
           for (final s in _sections) ...[
             _section(s),

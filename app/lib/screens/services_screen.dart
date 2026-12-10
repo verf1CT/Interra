@@ -182,28 +182,42 @@ class _ServicesScreenState extends State<ServicesScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 22),
-          const PillSectionHeader('Смена тарифа'),
-          StaggerIn(
-            index: 2,
-            child: _ChangeTariffCard(
-              needsPassport: widget.needsPassport,
-              onPassport: _openPassport,
-              onWeb: _openWebCabinet,
-              onTariffs: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const TariffsScreen())),
+          // после карточки тарифа отступ уже есть, второй давал дыру
+          if (rest.isNotEmpty || main == null) const SizedBox(height: 22),
+          if (widget.needsPassport) ...[
+            const PillSectionHeader('Смена тарифа'),
+            StaggerIn(
+              index: 2,
+              child: _ChangeTariffCard(
+                needsPassport: true,
+                onPassport: _openPassport,
+                onWeb: _openWebCabinet,
+                onTariffs: () {},
+              ),
             ),
-          ),
-          // раньше пряталась в настройках, абоненты её не находили
-          const SizedBox(height: 22),
-          const PillSectionHeader('Приостановка'),
+            const SizedBox(height: 22),
+          ],
+          // смена тарифа и приостановка - редкие действия, поэтому строки в одной
+          // группе, а не крупная кнопка. приостановку раньше прятали в настройках,
+          // абоненты её не находили
+          const PillSectionHeader('Управление'),
           StaggerIn(
             index: 3,
             child: PillGroupCard(
               children: [
+                if (!widget.needsPassport)
+                  PillTile(
+                    icon: Icons.swap_horiz_rounded,
+                    iconColor: AppColors.brand,
+                    title: 'Сменить тариф',
+                    subtitle: 'Новый начнёт действовать после окончания текущего периода',
+                    trailing: Icon(Icons.chevron_right_rounded, color: context.p.inkFaint),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => const TariffsScreen())),
+                  ),
                 PillTile(
                   icon: Icons.pause_circle_outline_rounded,
-                  iconColor: AppColors.neutral,
+                  iconColor: AppColors.accent,
                   title: 'Приостановка интернета',
                   subtitle: 'На время отпуска или родительский контроль',
                   trailing: Icon(Icons.chevron_right_rounded, color: context.p.inkFaint),
