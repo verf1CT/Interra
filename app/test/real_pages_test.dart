@@ -11,7 +11,7 @@ const _info = """
 <table class="b-informer"><tbody><tr><td align="left">Единый круглосуточный телефон: 8-800-77-000-10 (звонок бесплатный).<br>Центр обслуживания: ул. Трубников, 24</td></tr></tbody></table>
 <table class="b-account"><thead><tr><th width="40%"></th><th width="60%"></th></tr></thead><tbody><tr><td align="right"><b>Учётная запись&nbsp;</b></td><td>&nbsp;<b>216997test</b></td></tr>
 <tr><td align="right"><b>Электронный счёт&nbsp;</b></td><td>&nbsp;<font size="+0"><b><span>276997</span></b></font></td></tr>
-<tr><td align="right"><b>ФИО&nbsp;</b></td><td>&nbsp;Мешкой Михаил Максимович</td></tr>
+<tr><td align="right"><b>ФИО&nbsp;</b></td><td>&nbsp;Тестов Иван Петрович</td></tr>
 <tr><td align="right"><b>Адрес&nbsp;</b></td><td>&nbsp;ХВОЙНАЯ (МОЛОДЕЖНЫЙ) 5-</td></tr>
 <tr><td align="right"><b><b>Баланс</b>&nbsp;</b></td><td>&nbsp;<font size="+0"><b><span>8800.00 руб.</span></b></font></td></tr>
 <tr><td align="right"><b><b>Действующий тариф</b>&nbsp;</b></td><td>&nbsp;<b><span>Месяц 100М</span></b></td></tr>
@@ -164,7 +164,7 @@ void main() {
     final d = CabinetParser.parseCabinetHtml(_info);
     expect(d.tariff, 'Месяц 100М');
     expect(d.balance, 8800.0);
-    expect(d.fullName, 'Мешкой Михаил Максимович');
+    expect(d.fullName, 'Тестов Иван Петрович');
     expect(CabinetParser.parseNextCharge(_info), 1200.0);
     expect(d.nextPaymentDate, DateTime(2026, 12, 16, 14, 29));
     expect(d.nextCharge, 1200.0);
